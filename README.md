@@ -4,7 +4,7 @@ A randomizer for BLACK SOULS. Works with the Steam release and the English 2019 
 
 ## Install
 
-Download BlackSouls_Randomizer.zip from [Releases](../../releases), unzip it and run BlackSouls_Randomizer.exe. Pick your game folder and it makes a new "BLACK SOULS Randomizer" folder next to your game, leaving your normal game and saves alone. If you have Python you can run install.py instead.
+Download BlackSouls_Randomizer.exe from [Releases](../../releases) and run it. Pick your game folder and it makes a new "BLACK SOULS Randomizer" folder next to your game, leaving your normal game and saves alone. If you have Python you can run install.py instead.
 
 Controller support and window resizing are optional, tick them in the installer if you want them.
 
