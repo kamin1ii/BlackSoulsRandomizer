@@ -6,6 +6,8 @@ A randomizer for BLACK SOULS. Works with the Steam release and the English 2019 
 
 Download BlackSouls_Randomizer.zip from [Releases](../../releases), unzip it and run BlackSouls_Randomizer.exe. Pick your game folder and it makes a new "BLACK SOULS Randomizer" folder next to your game, leaving your normal game and saves alone. If you have Python you can run install.py instead.
 
+Controller support and window resizing are checkboxes in the installer, both off unless you tick them.
+
 Start Game.exe in the new folder and open Randomizer Options on the title screen to set the seed and options. Every New Game rolls its world from those settings and writes a spoiler log to the Randomizer folder.
 
 ![The Randomizer Options screen on the title screen](screenshots/options.png)
@@ -22,11 +24,11 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 
 ### Controller support
 
-Xbox controllers work directly. A confirms, B cancels, X runs and Start opens the menu.
+Optional, tick it in the installer. Xbox controllers work directly. A confirms, B cancels, X runs and Start opens the menu.
 
 ### Window sizing
 
-Drag the window bigger or press F6 to step through sizes.
+Optional, tick it in the installer. Drag the window bigger or press F6 to step through sizes.
 
 ### Stream overlay
 

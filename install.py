@@ -11,6 +11,9 @@ from pathlib import Path
 
 SCRIPTS_NAME = "Data/Scripts.rvdata2"
 MOD_SCRIPT_TITLE = "Randomizer"
+# optional parts, both off unless picked in the installer
+EXTRAS = {"controller": "Controller support (Xbox pads)", "window": "Window resizing (drag the edges or press F6)"}
+EXTRAS_FILE = "Randomizer/install.txt"
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 VERSION = re.search(r'VERSION = "([^"]+)"', (BUNDLE / "game" / "rando.rb").read_text(encoding="utf-8")).group(1)
 
@@ -155,9 +158,32 @@ def dump_scripts(scripts):
     return bytes(out)
 
 
-def mod_source():
-    parts = [(BUNDLE / "game" / name).read_text(encoding="utf-8") for name in ("rando_pad.rb", "rando_data.rb", "rando.rb", "rando_overlay.rb", "rando_window.rb")]
-    return "\n".join(parts)
+def mod_source(extras):
+    names = ["rando_data.rb", "rando.rb", "rando_overlay.rb"]
+    if extras["controller"]:
+        names.insert(0, "rando_pad.rb")
+    if extras["window"]:
+        names.append("rando_window.rb")
+    return "\n".join((BUNDLE / "game" / name).read_text(encoding="utf-8") for name in names)
+
+
+def save_extras(target, extras):
+    lines = [f"{key}={'true' if on else 'false'}" for key, on in extras.items()]
+    (target / EXTRAS_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def load_extras(target):
+    """What an installed copy was set up with, copies from before 1.0.4 had both."""
+    path = target / EXTRAS_FILE
+    if not path.exists():
+        older = (target / "Randomizer").is_dir()
+        return {key: older for key in EXTRAS}
+    extras = dict.fromkeys(EXTRAS, False)
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, _, value = line.partition("=")
+        if key in extras:
+            extras[key] = value.strip() == "true"
+    return extras
 
 
 def build_scripts(original, source):
@@ -212,21 +238,27 @@ def rtp_folder():
         return default if default.is_dir() else None
 
 
-def install_sharp(target, log):
+def install_sharp(target, extras, log):
     """The engine smooths the picture when the window is bigger, this dll keeps the pixels sharp. Delete it to go back."""
-    (target / "Randomizer").mkdir(exist_ok=True)
-    shutil.copy2(BUNDLE / "game" / "sharp" / "rando_sharp.dll", target / "Randomizer" / "rando_sharp.dll")
-    shutil.copytree(BUNDLE / "game" / "upscale", target / "Randomizer" / "upscale", dirs_exist_ok=True)
-    log("Sharp window scaling added")
+    dll = target / "Randomizer" / "rando_sharp.dll"
+    shaders = target / "Randomizer" / "upscale"
+    if not extras["window"]:
+        # only the window resizing script loads these
+        dll.unlink(missing_ok=True)
+        shutil.rmtree(shaders, ignore_errors=True)
+        return
+    shutil.copy2(BUNDLE / "game" / "sharp" / "rando_sharp.dll", dll)
+    shutil.copytree(BUNDLE / "game" / "upscale", shaders, dirs_exist_ok=True)
+    log("Window resizing added")
 
 
-def patch_archive(source, target):
+def patch_archive(source, target, extras):
     """Writes the game's archive to target with the mod in its scripts, every other file stays as it is."""
     seed, entries = read_archive(source)
     for entry in entries:
         name, file_key, blob = entry
         if name.decode("utf-8").replace("\\", "/") == SCRIPTS_NAME:
-            entry[2] = decrypt(build_scripts(decrypt(blob, file_key), mod_source()), file_key)
+            entry[2] = decrypt(build_scripts(decrypt(blob, file_key), mod_source(extras)), file_key)
             break
     else:
         raise FileNotFoundError(SCRIPTS_NAME)
@@ -236,16 +268,23 @@ def patch_archive(source, target):
     return entries
 
 
-def update(target, log=print):
+def finish(target, entries, extras, log):
+    (target / "Randomizer").mkdir(exist_ok=True)
+    save_extras(target, extras)
+    install_overlay(target, entries, log)
+    install_sharp(target, extras, log)
+
+
+def update(target, extras=None, log=print):
     """Swaps the mod inside an installed copy, censor edits and other changed files stay."""
     target = Path(target)
-    entries = patch_archive(target / "Game.rgss3a", target / "Game.rgss3a")
-    install_overlay(target, entries, log)
-    install_sharp(target, log)
+    extras = extras or load_extras(target)
+    entries = patch_archive(target / "Game.rgss3a", target / "Game.rgss3a", extras)
+    finish(target, entries, extras, log)
     log(f"Updated to version {VERSION}")
 
 
-def install(source, target=None, log=print):
+def install(source, target=None, extras=None, log=print):
     source = find_game_root(source)
     target = Path(target) if target else source.parent / (source.name + " Randomizer")
     if source.resolve() == target.resolve():
@@ -257,10 +296,9 @@ def install(source, target=None, log=print):
     log(f"Copying the game to {target}")
     shutil.copytree(source, target, ignore=skip_saves, dirs_exist_ok=True)
     log("Adding the randomizer script")
-    entries = patch_archive(source / "Game.rgss3a", target / "Game.rgss3a")
-    (target / "Randomizer").mkdir(exist_ok=True)
-    install_overlay(target, entries, log)
-    install_sharp(target, log)
+    extras = extras or dict.fromkeys(EXTRAS, False)
+    entries = patch_archive(source / "Game.rgss3a", target / "Game.rgss3a", extras)
+    finish(target, entries, extras, log)
     log(f"Done, version {VERSION}. Start {target / 'Game.exe'} and open Randomizer Options on the title screen.")
     return target
 
@@ -275,6 +313,7 @@ def gui():
     root.resizable(False, False)
     path = tk.StringVar()
     status = tk.StringVar(value="Pick your BLACK SOULS folder. Your normal game and saves are not touched.")
+    picked = {key: tk.BooleanVar(value=False) for key in EXTRAS}
 
     def browse():
         chosen = filedialog.askdirectory(title="Folder with Game.exe")
@@ -289,7 +328,8 @@ def gui():
 
         def work():
             try:
-                install(path.get(), log=lambda text: root.after(0, status.set, text))
+                extras = {key: var.get() for key, var in picked.items()}
+                install(path.get(), extras=extras, log=lambda text: root.after(0, status.set, text))
             except Exception as error:
                 root.after(0, messagebox.showerror, "BLACK SOULS Randomizer", str(error))
             root.after(0, lambda: button.config(state="normal"))
@@ -298,16 +338,27 @@ def gui():
 
     tk.Entry(root, textvariable=path, width=58).grid(row=0, column=0, padx=8, pady=8)
     tk.Button(root, text="Browse", command=browse).grid(row=0, column=1, padx=(0, 8))
+    for row, (key, label) in enumerate(EXTRAS.items(), start=1):
+        tk.Checkbutton(root, text=label, variable=picked[key]).grid(row=row, column=0, columnspan=2, sticky="w", padx=8)
     button = tk.Button(root, text="Install", command=run, width=14)
-    button.grid(row=1, column=0, columnspan=2, pady=(0, 8))
-    tk.Label(root, textvariable=status, wraplength=480).grid(row=2, column=0, columnspan=2, padx=8, pady=(0, 8))
+    button.grid(row=len(EXTRAS) + 1, column=0, columnspan=2, pady=8)
+    tk.Label(root, textvariable=status, wraplength=480).grid(row=len(EXTRAS) + 2, column=0, columnspan=2, padx=8, pady=(0, 8))
     root.mainloop()
 
 
+def cli(args):
+    """install.py <game folder> [copy folder] [--controller] [--window], or install.py --update <copy folder>"""
+    flags = [a for a in args if a.startswith("--")]
+    paths = [a for a in args if not a.startswith("--")]
+    if "--update" in flags:
+        update(paths[0])
+        return
+    extras = {key: "--" + key in flags for key in EXTRAS}
+    install(paths[0], paths[1] if len(paths) > 1 else None, extras)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[1] == "--update":
-        update(sys.argv[2])
-    elif len(sys.argv) > 1:
-        install(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    if len(sys.argv) > 1:
+        cli(sys.argv[1:])
     else:
         gui()
