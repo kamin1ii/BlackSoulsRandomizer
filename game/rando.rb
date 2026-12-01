@@ -40,8 +40,9 @@ module Rando
   INVITATION = 52
   ASHES_ITEM = 55
   JEANNE_ACTOR = 12
-  BEHEMOTH_ROUTE_SWITCH = 35
   RAPUNZEL_DEAD_SWITCH = 178
+  # set when each princess dies, in the order Frog, Rapunzel, Snow White, Little Mermaid
+  PRINCESS_DEAD_SWITCHES = [179, 178, 176, 177]
   PRINCESS_COUNT_VARIABLE = 34
   FROG = 0
   RAPUNZEL = 1
@@ -505,7 +506,7 @@ module Rando
       SNOW_SCENE_EVENTS.each { |id| map.events[id].pages[0].list = [RPG::EventCommand.new] if map.events[id] }
     end
     if map_id == RandoData::PRINCESSES[RAPUNZEL][:map] && moved?(RAPUNZEL)
-      strip_rapunzel_death(map.events[BEHEMOTH_RETURN_EVENT])
+      retarget_behemoth_kill(map.events[BEHEMOTH_RETURN_EVENT])
     end
     sprites = {}
     RandoData::COMPANIONS.each do |c|
@@ -690,20 +691,25 @@ module Rando
     ev.pages.insert(after || 4, page)
   end
 
-  # Behemoth still comes to the tower but she dies where she is, so the count is settled once
-  def self.strip_rapunzel_death(ev)
+  # Behemoth's attack on the tower kills whoever lives there now, not Rapunzel in her new room
+  def self.retarget_behemoth_kill(ev)
     return unless ev
     page = ev.pages[0]
-    page.list = page.list.reject do |c|
-      (c.code == 121 && c.parameters[0] == RAPUNZEL_DEAD_SWITCH) ||
-        (c.code == 122 && c.parameters[0] == PRINCESS_COUNT_VARIABLE)
+    list = []
+    page.list.each do |c|
+      if c.code == 122 && c.parameters[0] == PRINCESS_COUNT_VARIABLE
+        list << RPG::EventCommand.new(355, c.indent, ["Rando.behemoth_kill"])
+      elsif !(c.code == 121 && c.parameters[0] == RAPUNZEL_DEAD_SWITCH)
+        list << c
+      end
     end
+    page.list = list
   end
 
-  def self.behemoth_route_set
-    return unless moved?(RAPUNZEL)
-    return if $game_switches[RAPUNZEL_DEAD_SWITCH]
-    $game_switches[RAPUNZEL_DEAD_SWITCH] = true
+  def self.behemoth_kill
+    switch = PRINCESS_DEAD_SWITCHES[data[:rooms][RAPUNZEL]]
+    return if $game_switches[switch]
+    $game_switches[switch] = true
     $game_variables[PRINCESS_COUNT_VARIABLE] += 1
   end
 
@@ -810,7 +816,6 @@ class Game_Switches
   alias rando_set []=
   def []=(switch_id, value)
     rando_set(switch_id, value)
-    Rando.behemoth_route_set if switch_id == Rando::BEHEMOTH_ROUTE_SWITCH && value
     Rando.reset_recruits if switch_id == Rando::NEW_GAME_PLUS_SWITCH && !value
   end
 end
