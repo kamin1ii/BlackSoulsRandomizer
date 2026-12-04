@@ -22,6 +22,19 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 - Shop stock and what the Candy crow behind Red Hood's House makes, off by default. The Master Key and Candy stay where they are
 - Companions (Leaf, Dorothy, Elma, Victoria, Goose, Jeanne, Miranda, Red Hood, Catherine and Elisabeth). Where you would meet one companion you get another instead. Their walking sprites gets replaced in their recruitment events but keep the vanilla dialogue sprites.
 
+## What stays put, and why
+
+- Cinderella, Mary Sue, Baphomet and the Black Goat stay in their arenas unless Shuffle final bosses is on, since their fights drive the endings
+- Chests that bite stay chests that bite, unless Shuffle final bosses is on
+- Each demonic princess keeps her own fight, covenant and book. Only the rooms move
+- A companion's own fights outside her recruit encounter, like the real Miranda or Red Hood later on, keep the real character, since she is the one in them
+- The two centaur groups stay, their battle script sets story switches
+- Story events stay with their arena, whoever fights there
+- Fairytale books stay with their bosses and story spots unless Fairytale books in chests is on, so Ending C always stays possible
+- Favor rings only come from their covenants unless Covenant rings in chests is on
+- The Master Key and Candy stay in the item shop when shops are shuffled. The Master Key opens locked doors and Candy pays the crow
+- The prologue's Hollows and Executioner Pigs only shuffle with Shuffle the prologue on, and the prologue dragon always gets the same boss as the Fort Ivern dragon
+
 ## Quality of life
 
 ### Controller support
