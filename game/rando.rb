@@ -2,7 +2,7 @@
 # Rolled in game from the seed and options set on the title screen
 
 module Rando
-  VERSION = "1.0.6"
+  VERSION = "1.0.7"
 end
 
 class RandoRng
