@@ -97,12 +97,13 @@ module Rando
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
     [:scaling, "Scale bosses", "Scales a shuffled boss to the fight it replaces."],
-    [:enemies, "Shuffle enemies", "Swaps enemy groups, scaled to the group they replace. White Rabbits keep their souls and music."],
+    [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits keep their souls and music."],
+    [:enemy_scaling, "Scale enemies", "Scales shuffled enemies to the group they replace. Off keeps their own strength and souls."],
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
   DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :princesses => true, :bosses => true,
-               :scaling => true, :enemies => true, :prologue => true, :companions => true, :special => false }
+               :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
     @settings ||= load_settings
@@ -309,8 +310,8 @@ module Rando
   # regular enemies keep their shape, a lone enemy only trades with a lone enemy and a group with a group
   def self.shuffle_enemies(pool, opts, swaps)
     solo = pool.select { |t| t[7] == 1 }
-    shuffle_group(solo, "enemies solo", opts, swaps, true)
-    shuffle_group(pool - solo, "enemies group", opts, swaps, true)
+    shuffle_group(solo, "enemies solo", opts, swaps, opts[:enemy_scaling])
+    shuffle_group(pool - solo, "enemies group", opts, swaps, opts[:enemy_scaling])
   end
 
   # White Rabbits pay their own souls and drops wherever they go, so whoever takes their spot pays its own too
