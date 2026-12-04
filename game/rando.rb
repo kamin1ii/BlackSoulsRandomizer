@@ -648,6 +648,45 @@ module Rando
     [SHORE_MAP] + land[1..-1]
   end
 
+  # remembers the areas you entered and the links you walked between them, the maps only ever show these
+  def self.note_area(r, map_id)
+    region = RandoData::MAP_REGIONS[map_id]
+    return unless region
+    seen = (r[:seen_areas] ||= [0])
+    seen << region unless seen.include?(region)
+    last = r[:last_area]
+    r[:last_area] = region
+    return unless last && last != region && region_edges(r[:doors]).any? { |a, b, _| [a, b] == [last, region] || [b, a] == [last, region] }
+    walked = (r[:walked] ||= [])
+    walked << [last, region] unless walked.include?([last, region]) || walked.include?([region, last])
+  end
+
+  # the world's links by area name, every fixed link and every shuffled pair, and where each Holy Forest exit
+  # leads, exits are [the area it normally leads to, the area it leads to now]
+  def self.map_graph(r)
+    names = RandoData::REGIONS.map { |x| x[0] }
+    moved = r[:doors] ? shuffled_links : []
+    links = []
+    RandoData::REGIONS.each_with_index do |x, i|
+      next if x[1] < 0 || moved.include?([x[1], i])
+      links << [names[x[1]], names[i], x[2]]
+    end
+    exits = []
+    if r[:doors]
+      done = {}
+      r[:doors].keys.sort.each do |a|
+        b = r[:doors][a]
+        next if done[b]
+        done[a] = true
+        links << [names[RandoData::DOORS[a][0]], names[RandoData::DOORS[b][0]], nil]
+      end
+      RandoData::DOORS.each_with_index do |d, e|
+        exits << [names[RandoData::DOORS[e ^ 1][0]], names[RandoData::DOORS[r[:doors][e]][0]]] if d[0] == 0
+      end
+    end
+    { :links => links, :exits => exits }
+  end
+
   # a shuffled door walks you to where the end it is paired with lands you
   def self.rewrite_doors(map, map_id, pairs)
     pairs.each do |e, partner|
@@ -928,6 +967,7 @@ module Rando
   def self.prepare_map(map, map_id)
     r = data
     return unless r
+    note_area(r, map_id)
     patch_library(map, map_id)
     rewrite_doors(map, map_id, r[:doors]) if r[:doors]
     rewrite_gifts(map, r[:gifts]) if r[:gifts] && map_id == GIFT_EVENT[0]
@@ -1332,6 +1372,7 @@ module DataManager
         Rando.save_settings
         $game_system.rando = Rando.roll(Rando.settings)
         Rando.write_spoiler($game_system.rando)
+        RandoMap.write_later($game_system.rando) if defined?(RandoMap)
       end
       Rando.apply_data
     end

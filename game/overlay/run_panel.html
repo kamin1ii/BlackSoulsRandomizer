@@ -31,6 +31,10 @@
         <div class="bookhead"><span>Fairytale books</span><b class="bookcount">0/32</b></div>
         <div class="booklist" id="booklist"></div>
       </div>
+      <div class="page" id="page-map">
+        <div class="bookhead"><span>Areas visited</span><b id="areacount">1</b></div>
+        <svg id="areamap" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
     </div>
   </div></div>
 </div>
@@ -41,6 +45,7 @@
   // how long each page stays up, the book list takes turns with the cards
   var RUN_PAGE_MS = 20000;
   var BOOK_PAGE_MS = 10000;
+  var MAP_PAGE_MS = 10000;
   var O = window.RandoOverlay;
   var $ = function (id) { return document.getElementById(id); };
   var built = false;
@@ -153,8 +158,17 @@
       row.textContent = bookName(b.name);
       row.classList.toggle("on", b.have);
     });
+    hasMap = !!state.map;
+    var mapKey = JSON.stringify(state.map);
+    if (state.map && mapKey !== drawnMap) {
+      drawnMap = mapKey;
+      $("areacount").textContent = state.map.areas.length;
+      O.drawAreaMap($("areamap"), state.map);
+    }
     drawClock();
   });
+  var hasMap = false;
+  var drawnMap = null;
 
   function drawClock() {
     var shown = base.igt + (base.running ? Math.min((Date.now() - base.at) / 1000, 1.5) : 0);
@@ -174,12 +188,16 @@
     pact.forEach(function (canvas) { O.drawSprite(canvas, canvas.dataset.who, walk, 62); });
   }, 260);
 
-  function showPage(books) {
-    $("page-run").classList.toggle("show", !books);
-    $("page-books").classList.toggle("show", books);
-    setTimeout(function () { showPage(!books); }, books ? BOOK_PAGE_MS : RUN_PAGE_MS);
+  // the cards, then the books, then the map of the areas you have been to when entrances are shuffled
+  var PAGES = ["run", "books", "map"];
+  var TIMES = { run: RUN_PAGE_MS, books: BOOK_PAGE_MS, map: MAP_PAGE_MS };
+  function showPage(name) {
+    PAGES.forEach(function (p) { $("page-" + p).classList.toggle("show", p === name); });
+    var next = PAGES[(PAGES.indexOf(name) + 1) % PAGES.length];
+    if (next === "map" && !hasMap) next = "run";
+    setTimeout(function () { showPage(next); }, TIMES[name]);
   }
-  showPage(location.hash === "#books");
+  showPage(location.hash ? location.hash.slice(1) : "run");
 })();
 </script>
 </body>

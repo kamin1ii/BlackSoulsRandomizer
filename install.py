@@ -160,7 +160,7 @@ def dump_scripts(scripts):
 
 
 def mod_source(extras):
-    names = ["rando_data.rb", "rando.rb", "rando_overlay.rb"]
+    names = ["rando_data.rb", "rando.rb", "rando_overlay.rb", "rando_map.rb"]
     if extras["controller"]:
         names.insert(0, "rando_pad.rb")
     if extras["window"]:

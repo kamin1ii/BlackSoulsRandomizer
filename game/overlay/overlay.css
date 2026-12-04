@@ -88,3 +88,7 @@ html, body { background: transparent; overflow: hidden; color: var(--white); fon
 .booklist { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 16px; column-gap: 9px; margin-top: 3px; }
 .booklist div { font-size: 11px; line-height: 16px; color: #929292; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .booklist div.on { color: var(--white); font-weight: 700; }
+
+/* the areas you have been to, drawn by drawAreaMap in overlay.js */
+#areamap { display: block; width: 100%; height: 290px; margin-top: 4px; }
+#areamap text { font-family: var(--mono); }

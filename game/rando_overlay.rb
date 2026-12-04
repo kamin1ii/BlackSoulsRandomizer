@@ -248,7 +248,20 @@ module RandoOverlay
       "books" => books_held(log), "books_total" => BOOK_IDS.size, "books_list" => books_list(log),
       "bosses" => log[:beaten].size,
       "rooms" => rooms_state(r, log), "recruits" => recruits_state(r, log),
-      "extras" => log[:extras], "endings" => log[:endings] || {}, "ending" => last_ending(log) }
+      "extras" => log[:extras], "endings" => log[:endings] || {}, "ending" => last_ending(log), "map" => map_state(r) }
+  end
+
+  # the areas you have been to and the links you walked, never an area or link you have not seen yet
+  def self.map_state(r)
+    return nil unless r[:doors]
+    names = RandoData::REGIONS.map { |x| x[0] }
+    graph = Rando.map_graph(r)
+    walked = (r[:walked] || []).map { |a, b| [names[a], names[b]] }
+    links = graph[:links].select { |a, b, _| walked.include?([a, b]) || walked.include?([b, a]) }
+    exits = graph[:exits].select { |_, now| walked.include?(["Holy Forest", now]) || walked.include?([now, "Holy Forest"]) }
+    here = $game_map && RandoData::MAP_REGIONS[$game_map.map_id]
+    { "areas" => (r[:seen_areas] || [0]).map { |i| names[i] }, "links" => links, "exits" => exits,
+      "here" => here ? names[here] : nil }
   end
 
   def self.idle_state
