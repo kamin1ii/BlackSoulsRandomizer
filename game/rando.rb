@@ -70,6 +70,9 @@ module Rando
   BEAUTY_BOOK = 288
   # her arena and the two places the other choices pay out her book
   BEAUTY_BOOK_EVENTS = [[95, 102], [88, 92], [114, 35]]
+  # the White Rabbit groups, Wonderland sets its own fight music for every fight there
+  RABBIT_TROOPS = [89, 90, 91, 118]
+  WONDERLAND_MUSIC = ["不思議の国の戦い", 100, 100]
   ROUTE_SET_GRAPHIC = 41
   RECRUITED_BASE = 3100
   LOST_BASE = 3200
@@ -92,7 +95,7 @@ module Rando
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
     [:scaling, "Scale bosses", "Scales a shuffled boss to the fight it replaces."],
-    [:enemies, "Shuffle enemies", "Swaps enemy groups, scaled to the group they replace."],
+    [:enemies, "Shuffle enemies", "Swaps enemy groups, scaled to the group they replace. White Rabbits keep their souls and music."],
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
@@ -272,6 +275,7 @@ module Rando
     if opts[:enemies]
       pool = RandoData::ENEMIES.reject { |e| skip.include?(e[0]) }
       shuffle_enemies(pool, opts, swaps)
+      keep_rabbit_payout(swaps)
     end
     rooms.each_with_index do |who, room|
       next if who == room
@@ -304,6 +308,15 @@ module Rando
     solo = pool.select { |t| t[7] == 1 }
     shuffle_group(solo, "enemies solo", opts, swaps, true)
     shuffle_group(pool - solo, "enemies group", opts, swaps, true)
+  end
+
+  # White Rabbits pay their own souls and drops wherever they go, so whoever takes their spot pays its own too
+  def self.keep_rabbit_payout(swaps)
+    swaps.each do |slot, swap|
+      next unless RABBIT_TROOPS.include?(slot) || RABBIT_TROOPS.include?(swap[0])
+      swap[5] = 1.0
+      swap[6] = true
+    end
   end
 
   # regions reachable with or without the Invitation
@@ -714,9 +727,11 @@ module Rando
   end
 
   # a moved boss brings the music and background of its own fight, some bosses are drawn in the background
+  # a moved White Rabbit brings the Wonderland music
   def self.dress_battle(arena, fought)
     return if arena == fought || !$game_system || !$game_map
     music = RandoData::BATTLE_MUSIC[fought]
+    music ||= WONDERLAND_MUSIC if RABBIT_TROOPS.include?(fought)
     back = RandoData::BATTLE_BACKS[fought]
     return unless music || back || RandoData::BATTLE_BACKS[arena]
     $game_temp.rando_look = [$game_system.battle_bgm, $game_map.battleback1_name, $game_map.battleback2_name]
@@ -950,6 +965,7 @@ class Game_Player
     return troop_id unless swap
     $game_temp.rando_scale = swap
     $game_temp.rando_slot = swap[6] ? nil : troop_id
+    Rando.dress_battle(troop_id, swap[0])
     swap[0]
   end
 end
