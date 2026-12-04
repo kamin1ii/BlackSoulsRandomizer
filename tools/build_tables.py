@@ -1,5 +1,6 @@
 # Builds game/rando_data.rb from an unpacked BLACK SOULS Data folder and data/locations.json
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -356,6 +357,25 @@ def shop_goods():
 
 shops = shop_goods()
 
+
+def synthesis_goods():
+    """What the crow behind Red Hood's House makes from Candy, read from the recipes in the game's synthesis script,
+    which sits in the scripts folder next to Data."""
+    kinds = {"I": 0, "W": 1, "A": 2}
+    found = []
+    for file in sorted((DATA.parent / "scripts").glob("*.rb")):
+        source = file.read_text(encoding="utf-8")
+        if "WD_itemsynthesis_ini" not in source:
+            continue
+        for kind, item in re.findall(r"^\s*([IWA])_recipe\[(\d+)\]\s*=", source, re.M):
+            found.append([kinds[kind], int(item)])
+    if not found:
+        raise SystemExit("no synthesis recipes found next to " + str(DATA))
+    return found
+
+
+synthesis = synthesis_goods()
+
 # final bosses and chests that bite can join the boss shuffle by option
 SPECIAL_TROOPS = sorted(FIXED_TROOPS | UNSHUFFLED)
 
@@ -390,6 +410,7 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays
 # BATTLE_BACKS troop => [floor picture, wall picture] its fight event shows, some bosses are drawn in it
 # SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
+# SYNTHESIS_GOODS [kind, item id] the crow behind Red Hood's House makes from Candy
 # DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0]
 # LOCATIONS    [[event keys], region index, kind, item id, amount, flags, name]
 #              an event key joins the map, event, page and command numbers, flags add up 1 quest 4 prologue 8 book 16 covenant ring"""
@@ -416,6 +437,7 @@ lines.append("  FAIRY_BOOKS = {" + ", ".join(f"{t} => {b}" for t, b in fairy_boo
 lines += ["  BATTLE_MUSIC = {"] + [f"    {t} => {rb(v)}," for t, v in battle_music.items()] + ["  }"]
 lines += ["  BATTLE_BACKS = {"] + [f"    {t} => {rb(v)}," for t, v in battle_backs.items()] + ["  }"]
 lines += table("SHOP_GOODS", shops)
+lines += table("SYNTHESIS_GOODS", synthesis)
 lines += table("DROPS", drops)
 lines += table("LOCATIONS", rows)
 lines += ["end", ""]
@@ -436,7 +458,7 @@ for label, ids in (("bosses", boss_ids), ("fairy", fairy_bosses), ("enemies", en
 print("recruit fights", [(c["name"], c["fight"], troop_stats(c["fight"])[7] if c["fight"] else None, c["main"], troop_stats(c["main"])[7]) for c in COMPANIONS])
 print(len(rows), "locations", sum(1 for r in rows if r[5] & 4), "prologue", len(boss_ids), "bosses", len(enemy_ids), "enemies")
 print("kept in place", dict(kept))
-print(len(shops), "shop goods")
+print(len(shops), "shop goods", len(synthesis), "synthesis goods")
 print(len(drops), "drops", sum(1 for d in drops if d[5]), "from bosses", sum(1 for d in drops if d[2]), "gear")
 print(len(fairy_bosses), "fairytale bosses", [text(troops[t]["name"])[:18] for t in fairy_bosses])
 print("win branch books", sorted(book_grant_troops))

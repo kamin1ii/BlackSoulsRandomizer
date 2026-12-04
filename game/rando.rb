@@ -40,6 +40,9 @@ module Rando
   INVITATION = 52
   ASHES_ITEM = 55
   MASTER_KEY = 47
+  # the crow behind Red Hood's House takes Candy, so Candy stays in the item shop with the Master Key
+  CANDY = 49
+  UNSHUFFLED_GOODS = [[0, MASTER_KEY], [0, CANDY]]
   JEANNE_ACTOR = 12
   RAPUNZEL_DEAD_SWITCH = 178
   # set when each princess dies, in the order Frog, Rapunzel, Snow White, Little Mermaid
@@ -90,7 +93,7 @@ module Rando
     [:enabled, "Randomizer", "Turn this off to play the normal game."],
     [:loot, "Random loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it."],
     [:drops, "Random drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses."],
-    [:shops, "Shuffle shops", "Shuffles what shops sell. The Master Key still shows up in the item shop when it normally would."],
+    [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
     [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
     [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
@@ -425,9 +428,13 @@ module Rando
     end
   end
 
-  # every shop good trades places with another, the Master Key stays where the item shop first sells it
+  # every good a shop or the crow sells trades places with another, a shop's price comes along with its good
   def self.roll_shops(opts)
-    goods = RandoData::SHOP_GOODS.reject { |g| g[0] == 0 && g[1] == MASTER_KEY }
+    goods = RandoData::SHOP_GOODS.map { |g| g.dup }
+    RandoData::SYNTHESIS_GOODS.each do |g|
+      goods << [g[0], g[1], 0] unless goods.any? { |x| x[0] == g[0] && x[1] == g[1] }
+    end
+    goods = goods.reject { |g| UNSHUFFLED_GOODS.include?([g[0], g[1]]) }
     placed = RandoRng.new(opts[:seed], "shops").shuffle(goods)
     out = {}
     goods.each_with_index { |g, i| out[[g[0], g[1]]] = placed[i] }
@@ -441,6 +448,16 @@ module Rando
     goods.map do |g|
       to = r[:shops][[g[0], g[1]]]
       to ? [to[0], to[1], to[2] > 0 ? 1 : 0, to[2]] : g
+    end
+  end
+
+  # the crow makes what its goods were traded for, still for its own amount of Candy
+  def self.synthesis_goods(goods)
+    r = data
+    return goods unless r && r[:shops] && !r[:shops].empty?
+    goods.map do |g|
+      to = r[:shops][[g[0], g[1]]]
+      to ? [to[0], to[1], g[2]] : g
     end
   end
 
@@ -1022,6 +1039,15 @@ class Scene_Shop
   alias rando_prepare prepare
   def prepare(goods, purchase_only)
     rando_prepare(Rando.shop_goods(goods), purchase_only)
+  end
+end
+
+class Window_ItemSynthesisList
+  alias rando_make_item_list make_item_list
+  def make_item_list
+    @rando_goods ||= @shop_goods
+    @shop_goods = Rando.synthesis_goods(@rando_goods)
+    rando_make_item_list
   end
 end
 
