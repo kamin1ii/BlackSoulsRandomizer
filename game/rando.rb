@@ -111,7 +111,7 @@ module Rando
     [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
     [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there."],
     [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random."],
-    [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas. Gates, locked doors and story paths stay."],
+    [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas, the way into Atlantica too. Locked doors and story paths stay."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
@@ -529,10 +529,21 @@ module Rando
     end
   end
 
+  # the beach turns into the shore once the Invitation is used, the game's own way back does the same
+  BEACH_MAP = 71
+  SHORE_MAP = 74
+  INVITATION_USED_SWITCH = 55
+
+  def self.landing(partner)
+    land = RandoData::DOORS[partner][2]
+    return land unless land[0] == BEACH_MAP && $game_switches && $game_switches[INVITATION_USED_SWITCH]
+    [SHORE_MAP] + land[1..-1]
+  end
+
   # a shuffled door walks you to where the end it is paired with lands you
   def self.rewrite_doors(map, map_id, pairs)
     pairs.each do |e, partner|
-      land = RandoData::DOORS[partner][2]
+      land = landing(partner)
       RandoData::DOORS[e][1].each do |m, id, dest|
         ev = m == map_id && map.events[id]
         next unless ev

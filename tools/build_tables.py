@@ -38,7 +38,8 @@ REGIONS = [
     ("Elixir Locked House", "Graveyard Town Elixir", None),
     ("Skeleton Maze", "Graveyard Town Elixir", None),
     ("Abandoned Beach", "Skeleton Maze", None),
-    ("Atlantica", "Abandoned Beach", "invitation"),
+    # Atlantica Shore is the beach after the Invitation, its west edge walks into the sunken city
+    ("Atlantica", "Atlantica Shore", None),
     ("Atlantica Locked House", "Atlantica", None),
     ("Hotel Poseidon", "Atlantica", None),
     ("Hotel Poseidon Locked Room", "Hotel Poseidon", None),
@@ -47,6 +48,7 @@ REGIONS = [
     # the bog opens after the Fort Ivern dragon, the prologue win is never assumed
     ("Tainted Bog", "Wilhelm Bridge", "ivern"),
     ("Kun-Yan", "Tainted Bog", None),
+    ("Atlantica Shore", "Abandoned Beach", "invitation"),
 ]
 PRINCESS_REGIONS = ["Tainted Bog", "Atlantica", "Gothel's Tower", "Garden of Snow"]
 
@@ -355,6 +357,7 @@ map_region = {}
 for name, region_maps in REGION_MAPS.items():
     for mid in region_maps:
         map_region[mid] = region_index[name]
+map_region[74] = region_index["Atlantica Shore"]
 # a map missing from the table belongs to the region of its pickups, or of the map it sits under
 for loc in locations:
     map_region.setdefault(int(loc["key"].split(":")[0]), region_index[loc["area"]])
@@ -392,30 +395,38 @@ for d in drops:
     d.append(sorted(enemy_regions.get(d[0], set())))
 
 # area links the entrance shuffle may move, plain two way walks with no key, item or story condition
-# the Invitation gate, the Lost Empire, Kun-Yan, the Watched River turning into Red Hood's House,
-# the Behemoth route checkpoint, Atlantica to Hotel Poseidon and the Tainted Bog gate stay as they are
+# the Invitation circle, the Lost Empire, Kun-Yan, the Watched River turning into Red Hood's House,
+# the Behemoth route checkpoint and the Tainted Bog gate stay as they are
+# a side can list two regions that are one place, the beach before and after the Invitation
 SHUFFLED_LINKS = [
     ("Holy Forest", "Forest of the Abandoned"), ("Holy Forest", "Behemoth Ranch"), ("Holy Forest", "Graveyard Town Elixir"),
     ("Forest of the Abandoned", "Dust Sea"), ("Dust Sea", "Forest of Sabbath"), ("Sewers", "Rotten Burg"),
     ("Rotten Burg", "Fort Ivern"), ("Rotten Burg", "Old Rotten Burg"), ("Behemoth Ranch", "Helsa Desert"),
     ("Behemoth Ranch", "Jacob's Disused Mine"), ("Helsa Desert", "Garden of Snow"), ("Garden of Snow", "Wonderland"),
     ("Wonderland", "Alice's Library"), ("Graveyard Town Elixir", "Skeleton Maze"),
-    ("Graveyard Town Elixir", "Wilhelm Bridge"), ("Skeleton Maze", "Abandoned Beach"), ("Wilhelm Bridge", "Secret Garden"),
+    ("Graveyard Town Elixir", "Wilhelm Bridge"), ("Skeleton Maze", ("Abandoned Beach", "Atlantica Shore")),
+    ("Wilhelm Bridge", "Secret Garden"), ("Atlantica Shore", "Atlantica"), ("Atlantica", "Hotel Poseidon"),
 ]
+
+
+def sides(side):
+    return [side] if isinstance(side, str) else list(side)
 
 
 def link_doors(src, dst):
     """The touch events in src that walk you into dst, and the tile the first of them lands on."""
+    src_regions = {region_index[r] for r in sides(src)}
+    dst_regions = {region_index[r] for r in sides(dst)}
     doors = []
     landing = None
     for mid in sorted(maps):
-        if mid == DEBUG_MAP or map_region.get(mid) != region_index[src]:
+        if mid == DEBUG_MAP or map_region.get(mid) not in src_regions:
             continue
         for ev in sorted((maps[mid]["events"] or {}).values(), key=lambda e: e["id"]):
             for page in ev["pages"]:
                 for c in page["list"]:
                     q = c["parameters"]
-                    if c["code"] == 201 and q[0] == 0 and map_region.get(q[1]) == region_index[dst]:
+                    if c["code"] == 201 and q[0] == 0 and map_region.get(q[1]) in dst_regions:
                         if [mid, ev["id"], q[1]] not in doors:
                             doors.append([mid, ev["id"], q[1]])
                         if landing is None:
@@ -430,8 +441,8 @@ doors = []
 for a, b in SHUFFLED_LINKS:
     out_a, land_b = link_doors(a, b)
     out_b, land_a = link_doors(b, a)
-    doors.append([region_index[a], out_a, land_a])
-    doors.append([region_index[b], out_b, land_b])
+    doors.append([region_index[sides(a)[0]], out_a, land_a])
+    doors.append([region_index[sides(b)[0]], out_b, land_b])
 
 
 def rb(v):
