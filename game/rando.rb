@@ -90,6 +90,7 @@ module Rando
   FLAG_PROLOGUE = 4
   FLAG_BOOK = 8
   FLAG_COVENANT = 16
+  FLAG_QUEST_ITEM = 32
 
   OPTIONS = [
     [:enabled, "Randomizer", "Turn this off to play the normal game."],
@@ -98,6 +99,7 @@ module Rando
     [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
     [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
     [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
+    [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
@@ -107,7 +109,7 @@ module Rando
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :princesses => true, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :princesses => true, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -359,8 +361,18 @@ module Rando
   # rows left out here keep their normal item in their normal place
   def self.loot_rows(opts)
     RandoData::LOCATIONS.reject do |l|
-      witch_flame?(l) || (!opts[:books] && l[5] & FLAG_BOOK != 0) || (!opts[:covenants] && l[5] & FLAG_COVENANT != 0)
+      witch_flame?(l) || (!opts[:books] && l[5] & FLAG_BOOK != 0) || (!opts[:covenants] && l[5] & FLAG_COVENANT != 0) ||
+        (!opts[:quest_items] && l[5] & FLAG_QUEST_ITEM != 0)
     end
+  end
+
+  def self.quest_item?(item)
+    RandoData::QUEST_ITEMS.include?([item[0], item[1]])
+  end
+
+  # books and quest items only go where you cannot miss them
+  def self.careful?(item)
+    (item[0] == 0 && book?(item[1])) || quest_item?(item)
   end
 
   def self.roll_loot(opts, out)
@@ -374,11 +386,11 @@ module Rando
       item = pool.delete_at(index)
       assign[rng.pick(safe_spots(locs, reachable(false)))] = item
     end
-    books = pool.select { |p| p[0] == 0 && book?(p[1]) }
-    pool -= books
+    careful = pool.select { |p| careful?(p) }
+    pool -= careful
     free = rng.shuffle(locs.reject { |l| assign[l] })
     safe = free.select { |l| l[5] & (FLAG_QUEST | FLAG_PROLOGUE) == 0 }
-    books.each do |item|
+    careful.each do |item|
       spot = safe.shift
       assign[spot] = item
       free.delete(spot)
@@ -398,6 +410,7 @@ module Rando
     rng = RandoRng.new(opts[:seed], "drops")
     groups = {}
     RandoData::DROPS.each do |d|
+      next if !opts[:quest_items] && quest_item?([d[2], d[3]])
       key = [d[5], d[2] == 0 ? 0 : 1, d[4]]
       (groups[key] ||= []) << d
     end
@@ -415,7 +428,8 @@ module Rando
   def self.trade_boss_gear(rng, result, out, assign)
     boss_slots = {}
     RandoData::DROPS.each { |d| boss_slots[[d[0], d[1]]] = true if d[5] == 1 && d[2] != 0 }
-    spots = assign.keys.select { |l| assign[l][0] != 0 }
+    # quest rings stay on the safe spots they were given
+    spots = assign.keys.select { |l| assign[l][0] != 0 && !quest_item?(assign[l]) }
     result.each do |row|
       next unless boss_slots[[row[0], row[1]]]
       next if spots.empty?

@@ -268,7 +268,8 @@ for e in enemies:
         if not d["kind"]:
             continue
         kind = d["kind"] - 1
-        if (kind, d["data_id"]) in keep_items or (kind == 0 and (d["data_id"] in BOOK_IDS or d["data_id"] in (47, 52))):
+        # quest drops are listed too, the randomizer only moves them with quest items in chests on
+        if kind == 0 and (d["data_id"] in BOOK_IDS or d["data_id"] in (47, 52)):
             continue
         drops.append([e["id"], index, kind, d["data_id"], 1 if d["denominator"] <= 1 else 0, 1 if e["id"] in boss_enemies else 0])
 
@@ -281,13 +282,15 @@ for loc in locations:
         continue
     kind = KINDS[loc["kind"]]
     is_book = kind == 0 and loc["id"] in BOOK_IDS
-    if (kind, loc["id"]) in keep_items and not is_book:
+    # quest items are flagged, they stay put unless quest items in chests is on
+    quest_item = (kind, loc["id"]) in keep_items and not is_book
+    if quest_item:
         kept[loc["item"]] += 1
-        continue
     src_map = int(key.split(":")[0])
     flags = (1 if loc["quest"] else 0)
     flags |= (4 if src_map in PROLOGUE_MAPS else 0) | (8 if is_book else 0)
     flags |= 16 if kind == 2 and loc["id"] in COVENANT_RINGS else 0
+    flags |= 32 if quest_item else 0
     rows.append([[key] + loc.get("alt_keys", []), region_index[loc["area"]], kind, loc["id"], loc["amount"], flags,
                  loc["name"].replace("Fort Ivern - Prologue", "Prologue -")])
 
@@ -413,7 +416,9 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # SYNTHESIS_GOODS [kind, item id] the crow behind Red Hood's House makes from Candy
 # DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0]
 # LOCATIONS    [[event keys], region index, kind, item id, amount, flags, name]
-#              an event key joins the map, event, page and command numbers, flags add up 1 quest 4 prologue 8 book 16 covenant ring"""
+#              an event key joins the map, event, page and command numbers, flags add up 1 quest 4 prologue 8 book 16 covenant ring
+#              32 quest item
+# QUEST_ITEMS  [kind, item id] items an event asks for, found in the world or dropped by enemies"""
 
 
 def table(name, items):
@@ -440,6 +445,8 @@ lines += table("SHOP_GOODS", shops)
 lines += table("SYNTHESIS_GOODS", synthesis)
 lines += table("DROPS", drops)
 lines += table("LOCATIONS", rows)
+quest_items = sorted({(r[2], r[3]) for r in rows if r[5] & 32} | {(d[2], d[3]) for d in drops if (d[2], d[3]) in keep_items})
+lines.append("  QUEST_ITEMS = " + rb([list(q) for q in quest_items]))
 lines += ["end", ""]
 OUT.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
@@ -457,7 +464,7 @@ for label, ids in (("bosses", boss_ids), ("fairy", fairy_bosses), ("enemies", en
     print(label, "solo", len(solo), "group", len(ids) - len(solo))
 print("recruit fights", [(c["name"], c["fight"], troop_stats(c["fight"])[7] if c["fight"] else None, c["main"], troop_stats(c["main"])[7]) for c in COMPANIONS])
 print(len(rows), "locations", sum(1 for r in rows if r[5] & 4), "prologue", len(boss_ids), "bosses", len(enemy_ids), "enemies")
-print("kept in place", dict(kept))
+print("quest items", dict(kept))
 print(len(shops), "shop goods", len(synthesis), "synthesis goods")
 print(len(drops), "drops", sum(1 for d in drops if d[5]), "from bosses", sum(1 for d in drops if d[2]), "gear")
 print(len(fairy_bosses), "fairytale bosses", [text(troops[t]["name"])[:18] for t in fairy_bosses])

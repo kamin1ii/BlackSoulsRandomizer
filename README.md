@@ -15,6 +15,7 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 ## What it shuffles
 
 - Loot, with the Invitation to Atlantica always placed where you can reach it
+- Quest items like Jeanne's Ashes, the Desert Rose and the Kraken's Tentacle, never on a spot you can miss. On by default, turn off Quest items in chests to keep them in place
 - The rooms of the four demonic princesses (Princess Frog can be found at Atlantica for example)
 - Bosses, including story fights like the prologue dragon and Behemoth, scaled to the fight they replace.
 - Enemy groups, including the prologue, scaled the same way unless you turn enemy scaling off. White Rabbits keep their souls, drops and music wherever they go
