@@ -10,6 +10,7 @@
 # FAIRY_BOOKS  fairytale boss troop => the book item it drops
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays
 # BATTLE_BACKS troop => [floor picture, wall picture] its fight event shows, some bosses are drawn in it
+# SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
 # DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0]
 # LOCATIONS    [[event keys], region index, kind, item id, amount, flags, name]
 #              an event key joins the map, event, page and command numbers, flags add up 1 quest 4 prologue 8 book 16 covenant ring
@@ -434,6 +435,59 @@ module RandoData
     228 => ["ヴィクトリア",""],
     313 => ["BOSS17",""],
   }
+  SHOP_GOODS = [
+    [0,326,0],
+    [0,328,0],
+    [0,330,0],
+    [0,333,0],
+    [0,9,0],
+    [0,10,0],
+    [0,11,0],
+    [0,12,0],
+    [0,13,0],
+    [0,14,0],
+    [0,15,0],
+    [0,316,0],
+    [0,317,0],
+    [0,318,0],
+    [0,319,0],
+    [0,327,0],
+    [0,320,0],
+    [0,332,0],
+    [0,54,0],
+    [0,8,0],
+    [0,22,0],
+    [0,23,0],
+    [0,32,0],
+    [0,33,0],
+    [0,34,0],
+    [0,182,0],
+    [0,184,0],
+    [0,19,0],
+    [0,16,20000],
+    [0,189,0],
+    [0,323,0],
+    [0,324,0],
+    [0,325,0],
+    [0,322,0],
+    [0,3,0],
+    [0,4,0],
+    [0,18,0],
+    [0,24,0],
+    [0,47,0],
+    [0,5,0],
+    [0,6,0],
+    [0,20,0],
+    [0,7,0],
+    [0,30,0],
+    [0,31,0],
+    [0,26,0],
+    [0,183,0],
+    [0,48,0],
+    [0,27,0],
+    [0,28,0],
+    [0,49,0],
+  ]
   DROPS = [
     [1,0,0,3,0,0],
     [2,0,0,31,0,0],

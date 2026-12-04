@@ -39,6 +39,7 @@ module Rando
   SETTINGS = DIR + "/settings.txt"
   INVITATION = 52
   ASHES_ITEM = 55
+  MASTER_KEY = 47
   JEANNE_ACTOR = 12
   RAPUNZEL_DEAD_SWITCH = 178
   # set when each princess dies, in the order Frog, Rapunzel, Snow White, Little Mermaid
@@ -89,6 +90,7 @@ module Rando
     [:enabled, "Randomizer", "Turn this off to play the normal game."],
     [:loot, "Random loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it."],
     [:drops, "Random drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses."],
+    [:shops, "Shuffle shops", "Shuffles what shops sell. The Master Key still shows up in the item shop when it normally would."],
     [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
     [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
@@ -99,7 +101,7 @@ module Rando
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :books => false, :covenants => false, :princesses => true, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :princesses => true, :bosses => true,
                :scaling => true, :enemies => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -168,6 +170,7 @@ module Rando
     out[:swaps] = roll_swaps(opts, out[:rooms], out[:persona])
     assign = opts[:loot] ? roll_loot(opts, out) : nil
     out[:drops] = opts[:drops] ? roll_drops(opts, out, assign) : []
+    out[:shops] = opts[:shops] ? roll_shops(opts) : {}
     place_witch_flame(out)
     out
   end
@@ -418,6 +421,25 @@ module Rando
       spot[0].each { |k| out[:place][k] = moved }
       entry = out[:spoiler].find { |e| e[0] == spot[6] }
       entry[1] = moved if entry
+    end
+  end
+
+  # every shop good trades places with another, the Master Key stays where the item shop first sells it
+  def self.roll_shops(opts)
+    goods = RandoData::SHOP_GOODS.reject { |g| g[0] == 0 && g[1] == MASTER_KEY }
+    placed = RandoRng.new(opts[:seed], "shops").shuffle(goods)
+    out = {}
+    goods.each_with_index { |g, i| out[[g[0], g[1]]] = placed[i] }
+    out
+  end
+
+  # a shop sells what its goods were traded for, at the price that good has in its own shop
+  def self.shop_goods(goods)
+    r = data
+    return goods unless r && r[:shops] && !r[:shops].empty?
+    goods.map do |g|
+      to = r[:shops][[g[0], g[1]]]
+      to ? [to[0], to[1], to[2] > 0 ? 1 : 0, to[2]] : g
     end
   end
 
@@ -811,6 +833,8 @@ module Rando
       next unless RandoData::DROPS.any? { |d| d[0] == row[0] && d[1] == row[1] && d[5] == 1 }
       lines << $data_enemies[row[0]].name + ": " + item_name([row[2], row[3], 1])
     end
+    lines << "" << "[Shops]"
+    (r[:shops] || {}).each { |from, to| lines << item_name([from[0], from[1], 1]) + " -> " + item_name([to[0], to[1], 1]) }
     lines << "" << "[Loot]"
     r[:spoiler].each { |row| lines << row[0] + ": " + item_name(row[1]) }
     File.open(DIR + "/spoiler_" + seed_text(r[:seed]) + ".txt", "wb") { |f| f.write(lines.join("\r\n") + "\r\n") }
@@ -990,6 +1014,13 @@ class Game_Enemy
     value = rando_gold
     scale = $game_temp && $game_temp.rando_scale
     scale ? (value * scale[5]).to_i : value
+  end
+end
+
+class Scene_Shop
+  alias rando_prepare prepare
+  def prepare(goods, purchase_only)
+    rando_prepare(Rando.shop_goods(goods), purchase_only)
   end
 end
 

@@ -331,6 +331,31 @@ def battle_looks():
 
 battle_music, battle_backs = battle_looks()
 
+
+def shop_goods():
+    """Everything a shop sells, in the order first seen, with the price a shop sets for it or 0 for its own price."""
+    lists = []
+    for m in maps.values():
+        for e in (m["events"] or {}).values():
+            for page in e["pages"]:
+                lists.append(page["list"])
+    for ce in commons:
+        if ce:
+            lists.append(ce["list"])
+    found = {}
+    for cmds in lists:
+        for c in cmds:
+            if c["code"] not in (302, 605):
+                continue
+            kind, item, set_price, price = c["parameters"][:4]
+            found.setdefault((kind, item), 0)
+            if set_price == 1:
+                found[(kind, item)] = price
+    return [[kind, item, price] for (kind, item), price in found.items()]
+
+
+shops = shop_goods()
+
 # final bosses and chests that bite can join the boss shuffle by option
 SPECIAL_TROOPS = sorted(FIXED_TROOPS | UNSHUFFLED)
 
@@ -364,6 +389,7 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # FAIRY_BOOKS  fairytale boss troop => the book item it drops
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays
 # BATTLE_BACKS troop => [floor picture, wall picture] its fight event shows, some bosses are drawn in it
+# SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
 # DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0]
 # LOCATIONS    [[event keys], region index, kind, item id, amount, flags, name]
 #              an event key joins the map, event, page and command numbers, flags add up 1 quest 4 prologue 8 book 16 covenant ring"""
@@ -389,6 +415,7 @@ lines.append("  FAIRY_BOSSES = " + rb(fairy_bosses))
 lines.append("  FAIRY_BOOKS = {" + ", ".join(f"{t} => {b}" for t, b in fairy_books.items()) + "}")
 lines += ["  BATTLE_MUSIC = {"] + [f"    {t} => {rb(v)}," for t, v in battle_music.items()] + ["  }"]
 lines += ["  BATTLE_BACKS = {"] + [f"    {t} => {rb(v)}," for t, v in battle_backs.items()] + ["  }"]
+lines += table("SHOP_GOODS", shops)
 lines += table("DROPS", drops)
 lines += table("LOCATIONS", rows)
 lines += ["end", ""]
@@ -409,6 +436,7 @@ for label, ids in (("bosses", boss_ids), ("fairy", fairy_bosses), ("enemies", en
 print("recruit fights", [(c["name"], c["fight"], troop_stats(c["fight"])[7] if c["fight"] else None, c["main"], troop_stats(c["main"])[7]) for c in COMPANIONS])
 print(len(rows), "locations", sum(1 for r in rows if r[5] & 4), "prologue", len(boss_ids), "bosses", len(enemy_ids), "enemies")
 print("kept in place", dict(kept))
+print(len(shops), "shop goods")
 print(len(drops), "drops", sum(1 for d in drops if d[5]), "from bosses", sum(1 for d in drops if d[2]), "gear")
 print(len(fairy_bosses), "fairytale bosses", [text(troops[t]["name"])[:18] for t in fairy_bosses])
 print("win branch books", sorted(book_grant_troops))
