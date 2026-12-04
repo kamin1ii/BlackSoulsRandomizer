@@ -40,7 +40,7 @@ module RandoData
     ["Gothel's Tower",14,nil],
     ["Helsa Desert",12,nil],
     ["Garden of Snow",16,nil],
-    ["Wonderland",17,nil],
+    ["Wonderland",33,"drop"],
     ["Alice's Library",18,nil],
     ["Graveyard Town Elixir",0,nil],
     ["Elixir Locked House",20,nil],
@@ -55,6 +55,7 @@ module RandoData
     ["Tainted Bog",28,"ivern"],
     ["Kun-Yan",30,nil],
     ["Atlantica Shore",23,"invitation"],
+    ["Rabbit Hole",17,nil],
   ]
   PRINCESS_REGIONS = [30,24,15,17]
   IVERN_REGION = 10
@@ -467,8 +468,8 @@ module RandoData
     [16,[[47,2,52]],[47,12,6,4]],
     [17,[[52,3,47]],[52,32,38,6]],
     [17,[[54,3,56]],[54,9,5,2]],
-    [18,[[56,2,54]],[56,13,23,8]],
-    [18,[[107,18,101]],[107,30,26,0]],
+    [33,[[56,2,54]],[56,13,23,8]],
+    [18,[[107,18,101]],[107,30,28,8]],
     [19,[[101,2,107],[101,3,107],[101,9,107]],[101,14,35,0]],
     [20,[[67,14,69],[67,15,69],[67,16,69],[67,17,69],[67,18,69]],[67,72,1,2]],
     [22,[[69,2,67],[69,3,67],[69,4,67]],[69,26,29,8]],
@@ -1321,7 +1322,7 @@ module RandoData
     [["72:29:0:1"],24,0,12,1,0,"Atlantica - Blue Soul 4"],
     [["72:30:0:1"],24,0,12,1,0,"Atlantica - Blue Soul 5"],
     [["72:46:0:1"],24,0,183,1,0,"Atlantica - Feather of Immortal Bird"],
-    [["74:4:0:1"],24,2,86,1,0,"Atlantica - Spell Stoneplate Ring"],
+    [["74:4:0:1"],32,2,86,1,0,"Atlantica - Spell Stoneplate Ring"],
     [["75:11:0:1"],22,0,40,1,0,"Skeleton Maze - Soul of a Proud Knight 3"],
     [["75:12:0:1"],22,0,40,1,0,"Skeleton Maze - Soul of a Proud Knight 4"],
     [["75:13:0:1"],22,0,40,1,0,"Skeleton Maze - Soul of a Proud Knight 5"],

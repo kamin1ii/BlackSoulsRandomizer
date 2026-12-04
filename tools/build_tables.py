@@ -32,7 +32,8 @@ REGIONS = [
     ("Gothel's Tower", "Valley Checkpoint", None),
     ("Helsa Desert", "Behemoth Ranch", None),
     ("Garden of Snow", "Helsa Desert", None),
-    ("Wonderland", "Garden of Snow", None),
+    # the rabbit hole only drops you into Wonderland, nothing in Wonderland leads back up
+    ("Wonderland", "Rabbit Hole", "drop"),
     ("Alice's Library", "Wonderland", None),
     ("Graveyard Town Elixir", "Holy Forest", None),
     ("Elixir Locked House", "Graveyard Town Elixir", None),
@@ -49,7 +50,10 @@ REGIONS = [
     ("Tainted Bog", "Wilhelm Bridge", "ivern"),
     ("Kun-Yan", "Tainted Bog", None),
     ("Atlantica Shore", "Abandoned Beach", "invitation"),
+    ("Rabbit Hole", "Garden of Snow", None),
 ]
+# maps that are their own region inside an area, their pickups follow them
+MAP_REGION_OVERRIDES = {74: "Atlantica Shore", 56: "Rabbit Hole"}
 PRINCESS_REGIONS = ["Tainted Bog", "Atlantica", "Gothel's Tower", "Garden of Snow"]
 
 PRINCESSES = [
@@ -315,7 +319,7 @@ for loc in locations:
     flags |= (4 if src_map in PROLOGUE_MAPS else 0) | (8 if is_book else 0)
     flags |= 16 if kind == 2 and loc["id"] in COVENANT_RINGS else 0
     flags |= 32 if quest_item else 0
-    rows.append([[key] + loc.get("alt_keys", []), region_index[loc["area"]], kind, loc["id"], loc["amount"], flags,
+    rows.append([[key] + loc.get("alt_keys", []), region_index[MAP_REGION_OVERRIDES.get(src_map, loc["area"])], kind, loc["id"], loc["amount"], flags,
                  loc["name"].replace("Fort Ivern - Prologue", "Prologue -")])
 
 # the maps of each region, the same table the Archipelago world uses
@@ -357,7 +361,8 @@ map_region = {}
 for name, region_maps in REGION_MAPS.items():
     for mid in region_maps:
         map_region[mid] = region_index[name]
-map_region[74] = region_index["Atlantica Shore"]
+for mid, name in MAP_REGION_OVERRIDES.items():
+    map_region[mid] = region_index[name]
 # a map missing from the table belongs to the region of its pickups, or of the map it sits under
 for loc in locations:
     map_region.setdefault(int(loc["key"].split(":")[0]), region_index[loc["area"]])
@@ -402,7 +407,7 @@ SHUFFLED_LINKS = [
     ("Holy Forest", "Forest of the Abandoned"), ("Holy Forest", "Behemoth Ranch"), ("Holy Forest", "Graveyard Town Elixir"),
     ("Forest of the Abandoned", "Dust Sea"), ("Dust Sea", "Forest of Sabbath"), ("Sewers", "Rotten Burg"),
     ("Rotten Burg", "Fort Ivern"), ("Rotten Burg", "Old Rotten Burg"), ("Behemoth Ranch", "Helsa Desert"),
-    ("Behemoth Ranch", "Jacob's Disused Mine"), ("Helsa Desert", "Garden of Snow"), ("Garden of Snow", "Wonderland"),
+    ("Behemoth Ranch", "Jacob's Disused Mine"), ("Helsa Desert", "Garden of Snow"), ("Garden of Snow", "Rabbit Hole"),
     ("Wonderland", "Alice's Library"), ("Graveyard Town Elixir", "Skeleton Maze"),
     ("Graveyard Town Elixir", "Wilhelm Bridge"), ("Skeleton Maze", ("Abandoned Beach", "Atlantica Shore")),
     ("Wilhelm Bridge", "Secret Garden"), ("Atlantica Shore", "Atlantica"), ("Atlantica", "Hotel Poseidon"),
@@ -436,13 +441,56 @@ def link_doors(src, dst):
     return doors, landing
 
 
+# landings that sit on a boss, the Bandersnatch waits on the doorstep of Alice's Library and you only stand
+# there after the fight, so coming in that way lands you in the plaza in front of it
+LANDING_OVERRIDES = {(107, 30, 26): [107, 30, 28, 8]}
+
 # two ends per link, an end is [region, [[map, event, map it leads to]], where you land when you come in through it]
 doors = []
 for a, b in SHUFFLED_LINKS:
     out_a, land_b = link_doors(a, b)
     out_b, land_a = link_doors(b, a)
+    land_a = LANDING_OVERRIDES.get(tuple(land_a[:3]), land_a)
+    land_b = LANDING_OVERRIDES.get(tuple(land_b[:3]), land_b)
     doors.append([region_index[sides(a)[0]], out_a, land_a])
     doors.append([region_index[sides(b)[0]], out_b, land_b])
+
+
+def walk_moves():
+    """Map to map moves with no switch, item or variable condition, the way you can always walk."""
+    moves = {}
+    for mid, m in maps.items():
+        for ev in (m["events"] or {}).values():
+            for page in ev["pages"]:
+                c0 = page["condition"]
+                if c0["switch1_valid"] or c0["switch2_valid"] or c0["item_valid"] or c0["variable_valid"]:
+                    continue
+                for c in page["list"]:
+                    q = c["parameters"]
+                    if c["code"] == 201 and q[0] == 0 and q[1] != mid:
+                        moves.setdefault(mid, set()).add(q[1])
+    return moves
+
+
+# every landing must reach every other door of its region on foot and must not stand on an event,
+# otherwise the entrance shuffle could strand you, like the rabbit hole or the Bandersnatch's doorstep did
+moves = walk_moves()
+for e, end in enumerate(doors):
+    land_map, x, y, _ = end[2]
+    for ev in (maps[land_map]["events"] or {}).values():
+        page = ev["pages"][0]
+        if (ev["x"], ev["y"]) == (x, y) and page["priority_type"] == 1 and not page["through"] and page["trigger"] != 1:
+            raise SystemExit(f"end {e} lands on event {ev['id']} of map {land_map}")
+    seen = {land_map}
+    todo = [land_map]
+    while todo:
+        for n in moves.get(todo.pop(), ()):
+            if n not in seen and map_region.get(n) == end[0]:
+                seen.add(n)
+                todo.append(n)
+    for f, other in enumerate(doors):
+        if other[0] == end[0] and not seen & {d[0] for d in other[1]}:
+            raise SystemExit(f"end {e} lands where you cannot walk to the doors of end {f}")
 
 
 def rb(v):

@@ -426,7 +426,8 @@ module Rando
     RandoData::REGIONS.each_with_index do |r, i|
       next if r[1] < 0 || moved.include?([r[1], i])
       edges << [r[1], i, r[2]]
-      edges << [i, r[1], nil]
+      # a drop only goes down
+      edges << [i, r[1], nil] unless r[2] == "drop"
     end
     (doors || {}).each { |a, b| edges << [RandoData::DOORS[a][0], RandoData::DOORS[b][0], nil] }
     edges
@@ -442,7 +443,7 @@ module Rando
       edges.each do |from, to, rule|
         next if seen[to] || !seen[from]
         ok = case rule
-             when nil then true
+             when nil, "drop" then true
              when "invitation" then invitation
              when "ivern" then seen[RandoData::IVERN_REGION]
              when "princesses" then RandoData::PRINCESS_REGIONS.all? { |p| seen[p] }
