@@ -62,8 +62,8 @@ PRINCESSES = [
 # character needs to appear at her vanilla spot, learn None means her hub event teaches the summon itself
 # needs is a companion whose recruit the encounter waits on, after are switches the spot sets for its own
 # heroine whoever it grants, lost are her death and capture switches, kept apart from the real character
-# deadline are [map, event] outside the spot that decide the fate of whoever waits there, taken is the switch
-# they set for the spot itself, so a deadline missed there never reaches the real character, dead are switches
+# deadline are [map, event] outside the encounter that decide her fate, only Victoria has one, taken is the switch
+# they set for the encounter itself, so a missed deadline never hides the real Victoria, dead are switches
 # that mean she really died, an old save with one of them is never repaired
 COMPANIONS = [
     dict(actor=13, name="Leaf", main=71, fight=71, learn=59, hub=[3001], triggers=[], cond=None,
@@ -72,7 +72,7 @@ COMPANIONS = [
          slot_map=22, slot_events=[8], sprite_maps=[22], chars=[["$ドロシー", 0]], hub_event=[10, 28]),
     dict(actor=21, name="Elma", main=151, fight=None, learn=None, hub=[118], triggers=[118], cond=None,
          slot_map=32, slot_events=[7], sprite_maps=[32], chars=[["$マッチ売り", 0], ["$マッチ売りpng", 0]], hub_event=[11, 16]),
-    # leaving the Rotten Burg north or beating La Belle before she is recruited takes the maid from her house
+    # leaving the Rotten Burg north before beating the Naked King, or beating La Belle before recruiting Victoria, takes Victoria
     dict(actor=18, name="Victoria", main=228, fight=None, learn=147, hub=[122], triggers=[122], cond=122,
          lost=[162], deadline=[[27, 58], [27, 59], [27, 60], [34, 32]], taken=98, dead=[191, 425],
          slot_map=111, slot_events=[2, 4], sprite_maps=[111], chars=[["$メイド", 0]], hub_event=[10, 29]),

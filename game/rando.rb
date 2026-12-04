@@ -699,7 +699,7 @@ module Rando
     end
   end
 
-  # the deadline asks whether her spot was used and marks only the spot as lost, the real one is elsewhere
+  # Victoria's deadline checks and marks her House of Truth encounter, never the real Victoria recruited at another encounter
   def self.rewrite_deadline(map, map_id, slot)
     moved = {}
     moved[slot[:cond]] = RECRUITED_BASE + slot[:actor] if slot[:cond]
@@ -722,7 +722,7 @@ module Rando
     end
   end
 
-  # saves rolled before deadlines belonged to the spot can have the real one hidden by a missed deadline,
+  # saves rolled before 1.0.7 can have Victoria hidden by her deadline after she was recruited at another encounter,
   # only the deadline sets taken along with her lost switch, so that case is undone once per save
   def self.repair_deadlines
     r = data

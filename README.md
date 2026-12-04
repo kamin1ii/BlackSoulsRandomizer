@@ -30,9 +30,9 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 - The Winter Gift from the mirror in the Garden of Snow, it is counted over several visits rather than picked up once
 - Items from the endings and the Ending C route, like Black Ash and Alice's Ribbon, since they come after the world you play through
 - The fairytale books companions give in their love scenes, they are handed out in a scene rather than found in the world
-- The drops of mimics, centaurs (a Master Key), Mary Sue, Baphomet and the Black Goat, their fights are kept out of the drop shuffle
-- The two centaur groups stay, their battle script sets story switches
-- Story events stay with their arena, whoever fights there
+- The drops of mimics, the Behemoth Ranch centaurs (a Master Key), Mary Sue, Baphomet and the Black Goat, their fights are kept out of the drop shuffle
+- The two centaur groups at Behemoth Ranch stay out of the enemy shuffle, their battle script shares a switch with the Pied Piper's rat call
+- Story progress stays with the arena, so beating whatever boss sits in Rapunzel's arena counts as clearing Gothel's Tower
 - The Master Key and Candy stay in the item shop when shops are shuffled. The Master Key opens locked doors and Candy pays the crow
 
 ## Quality of life
