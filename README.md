@@ -24,16 +24,16 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 
 ## What stays put, and why
 
-- Cinderella, Mary Sue, Baphomet and the Black Goat stay in their arenas unless Shuffle final bosses is on, since their fights drive the endings
-- Chests that bite stay chests that bite, unless Shuffle final bosses is on
-- Each demonic princess keeps her own fight, covenant and book. Only the rooms move
-- A companion's own fights outside her recruit encounter, like the real Miranda or Red Hood later on, keep the real character, since she is the one in them
+- The gift you pick when you make your character (Master Key, Life Ring, Candy or Divine Blessing), since you choose it
+- The Dungeon Key in the prologue cell, it is how you get out
+- Spots that hand out their item more than once, like the Tyrant Ring at the difficulty choice in the Holy Forest, the Candy behind Red Hood's House and the Tasty Milk at Behemoth Ranch. A shuffled spot only pays once
+- The Winter Gift from the mirror in the Garden of Snow, it is counted over several visits rather than picked up once
+- Items from the endings and the Ending C route, like Black Ash and Alice's Ribbon, since they come after the world you play through
+- The fairytale books companions give in their love scenes, they are handed out in a scene rather than found in the world
+- The drops of mimics, centaurs (a Master Key), Mary Sue, Baphomet and the Black Goat, their fights are kept out of the drop shuffle
 - The two centaur groups stay, their battle script sets story switches
 - Story events stay with their arena, whoever fights there
-- Fairytale books stay with their bosses and story spots unless Fairytale books in chests is on, so Ending C always stays possible
-- Favor rings only come from their covenants unless Covenant rings in chests is on
 - The Master Key and Candy stay in the item shop when shops are shuffled. The Master Key opens locked doors and Candy pays the crow
-- The prologue's Hollows and Executioner Pigs only shuffle with Shuffle the prologue on, and the prologue dragon always gets the same boss as the Fort Ivern dragon
 
 ## Quality of life
 
