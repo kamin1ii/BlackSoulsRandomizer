@@ -73,6 +73,9 @@ module Rando
   CINDERELLA_TROOP = 161
   CINDERELLA_TWIN_TROOP = 315
   BEAUTY_TROOP = 150
+  # the prologue dragon is the Fort Ivern dragon met early, whoever takes Fort Ivern plays both
+  DRAGON_TROOP = 135
+  PROLOGUE_DRAGON_TROOP = 134
   BEAUTY_BOOK = 288
   # her arena and the two places the other choices pay out her book
   BEAUTY_BOOK_EVENTS = [[95, 102], [88, 92], [114, 35]]
@@ -250,7 +253,8 @@ module Rando
     skip = opts[:prologue] ? [] : RandoData::PROLOGUE_TROOPS
     if opts[:bosses]
       pool = RandoData::BOSSES.reject do |b|
-        skip.include?(b[0]) || b[0] == HANSEL_TWIN_TROOP || HANSEL_SOLO_TROOPS.include?(b[0]) || KNIGHTS_OTHER_TROOPS.include?(b[0])
+        skip.include?(b[0]) || b[0] == HANSEL_TWIN_TROOP || HANSEL_SOLO_TROOPS.include?(b[0]) || KNIGHTS_OTHER_TROOPS.include?(b[0]) ||
+          b[0] == PROLOGUE_DRAGON_TROOP
       end
       fairy = pool.select { |b| RandoData::FAIRY_BOSSES.include?(b[0]) }
       shuffle_group(pool - fairy, "bosses", opts, swaps, opts[:scaling], true)
@@ -276,6 +280,11 @@ module Rando
           slot = boss_row(t)
           swaps[t] = scale(slot, rival, opts[:scaling]) if slot && rival
         end
+      end
+      if swaps[DRAGON_TROOP] && !skip.include?(PROLOGUE_DRAGON_TROOP)
+        early = boss_row(PROLOGUE_DRAGON_TROOP)
+        dragon = boss_row(swaps[DRAGON_TROOP][0])
+        swaps[PROLOGUE_DRAGON_TROOP] = scale(early, dragon, opts[:scaling]) if early && dragon
       end
       if swaps[CINDERELLA_TROOP]
         twin = boss_row(CINDERELLA_TWIN_TROOP)
