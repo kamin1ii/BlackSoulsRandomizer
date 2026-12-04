@@ -173,7 +173,7 @@ module Rando
   # rolling
 
   def self.roll(opts)
-    out = { :version => VERSION, :seed => opts[:seed], :opts => opts.dup, :place => {}, :spoiler => [] }
+    out = { :version => VERSION, :seed => opts[:seed], :opts => opts.dup, :place => {}, :spoiler => [], :deadlines_repaired => true }
     # saves rolled before this keep paying her book at her own arena
     out[:beauty_carries] = !opts[:books] && !(opts[:special] && opts[:bosses])
     out[:rooms] = roll_rooms(opts)
@@ -613,6 +613,7 @@ module Rando
       next if who == c[:actor] || !other
       c[:chars].each { |ch| sprites[ch] = other[:chars][0] } if c[:sprite_maps].include?(map_id)
       rewrite_encounter(map, c, other, r) if c[:slot_map] == map_id
+      rewrite_deadline(map, map_id, c) if c[:deadline]
     end
     # one pass over the map, two spots on one map must not swap the same sprite twice
     swap_sprites(map, sprites) unless sprites.empty?
@@ -695,6 +696,43 @@ module Rando
           end
         end
       end
+    end
+  end
+
+  # the deadline asks whether her spot was used and marks only the spot as lost, the real one is elsewhere
+  def self.rewrite_deadline(map, map_id, slot)
+    moved = {}
+    moved[slot[:cond]] = RECRUITED_BASE + slot[:actor] if slot[:cond]
+    slot[:lost].each { |id| moved[id] = lost_switch(slot, id) }
+    slot[:deadline].each do |m, id|
+      ev = m == map_id && map.events[id]
+      next unless ev
+      ev.pages.each do |page|
+        page.list.each do |c|
+          p = c.parameters
+          if c.code == 121 && p[0] == p[1] && slot[:lost].include?(p[0])
+            c.parameters = [moved[p[0]], moved[p[0]], p[2]]
+          elsif c.code == 111 && p[0] == 0 && moved[p[1]]
+            q = p.dup
+            q[1] = moved[p[1]]
+            c.parameters = q
+          end
+        end
+      end
+    end
+  end
+
+  # saves rolled before deadlines belonged to the spot can have the real one hidden by a missed deadline,
+  # only the deadline sets taken along with her lost switch, so that case is undone once per save
+  def self.repair_deadlines
+    r = data
+    return if !r || r[:deadlines_repaired]
+    r[:deadlines_repaired] = true
+    RandoData::COMPANIONS.each do |c|
+      next unless c[:deadline] && r[:persona][c[:actor]] != c[:actor]
+      next unless $game_switches[c[:taken]] && c[:hub].all? { |id| $game_switches[id] }
+      next if (c[:dead] || []).any? { |id| $game_switches[id] }
+      c[:lost].each { |id| $game_switches[id] = false }
     end
   end
 
@@ -946,6 +984,7 @@ module DataManager
     def extract_save_contents(contents)
       rando_extract_save_contents(contents)
       Rando.apply_data
+      Rando.repair_deadlines
     end
   end
 end
