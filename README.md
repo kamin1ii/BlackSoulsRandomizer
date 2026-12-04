@@ -19,6 +19,7 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 - Quest items and the Invitation stay out of the DLC areas (the Ending D dungeon and the forest past the Kraken) unless they are there normally. On by default, turn off Key items outside DLC areas to allow them there
 - The four princess Favor rings, off by default. Each princess covenant gives one of them at random
 - The rooms of the four demonic princesses (Princess Frog can be found at Atlantica for example)
+- Area entrances
 - Bosses, including story fights like the prologue dragon and Behemoth, scaled to the fight they replace.
 - Enemy groups, including the prologue, scaled the same way unless you turn enemy scaling off. White Rabbits keep their souls, drops and music wherever they go
 - Shop stock and what the Candy crow behind Red Hood's House makes, off by default. The Master Key and Candy stay where they are

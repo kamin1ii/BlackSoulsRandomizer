@@ -107,6 +107,7 @@ module Rando
     [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
     [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there."],
     [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random."],
+    [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas. Gates, locked doors and story paths stay."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
@@ -116,7 +117,7 @@ module Rando
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :princess_rings => false, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :princess_rings => false, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -181,6 +182,7 @@ module Rando
     # saves rolled before this keep paying her book at her own arena
     out[:beauty_carries] = !opts[:books] && !(opts[:special] && opts[:bosses])
     out[:rooms] = roll_rooms(opts)
+    out[:doors] = opts[:entrances] ? roll_doors(opts) : nil
     out[:persona] = roll_persona(opts)
     out[:swaps] = roll_swaps(opts, out[:rooms], out[:persona])
     assign = opts[:loot] ? roll_loot(opts, out) : nil
@@ -360,27 +362,137 @@ module Rando
   end
 
   # regions reachable with or without the Invitation
-  def self.reachable(invitation)
-    regions = RandoData::REGIONS
-    seen = {}
+  # the area links the entrance shuffle moves, as [region, region]
+  def self.shuffled_links
+    @shuffled_links ||= (0...RandoData::DOORS.size / 2).map { |k| [RandoData::DOORS[2 * k][0], RandoData::DOORS[2 * k + 1][0]] }
+  end
+
+  # [from, to, rule] for every way between regions, a fixed link works both ways and its rule guards the way in
+  def self.region_edges(doors)
+    moved = doors ? shuffled_links : []
+    edges = []
+    RandoData::REGIONS.each_with_index do |r, i|
+      next if r[1] < 0 || moved.include?([r[1], i])
+      edges << [r[1], i, r[2]]
+      edges << [i, r[1], nil]
+    end
+    (doors || {}).each { |a, b| edges << [RandoData::DOORS[a][0], RandoData::DOORS[b][0], nil] }
+    edges
+  end
+
+  # regions reachable with or without the Invitation, doors are the shuffled area links or nil
+  def self.reachable(invitation, doors = nil)
+    edges = region_edges(doors)
+    seen = { 0 => true }
     changed = true
     while changed
       changed = false
-      regions.each_with_index do |r, i|
-        next if seen[i]
-        next unless r[1] < 0 || seen[r[1]]
-        ok = case r[2]
+      edges.each do |from, to, rule|
+        next if seen[to] || !seen[from]
+        ok = case rule
              when nil then true
              when "invitation" then invitation
              when "ivern" then seen[RandoData::IVERN_REGION]
              when "princesses" then RandoData::PRINCESS_REGIONS.all? { |p| seen[p] }
              end
         next unless ok
-        seen[i] = true
+        seen[to] = true
         changed = true
       end
     end
     seen
+  end
+
+  # every area link leads somewhere else, all areas stay reachable and the Invitation always has a place
+  def self.roll_doors(opts)
+    rng = RandoRng.new(opts[:seed], "doors")
+    200.times do
+      pairs = try_doors(rng)
+      return pairs if pairs && doors_beatable?(pairs, opts)
+    end
+    nil
+  end
+
+  # the regions the fixed links join into one group
+  def self.door_groups
+    group = (0...RandoData::REGIONS.size).to_a
+    find = lambda do |i|
+      i = group[i] while group[i] != i
+      i
+    end
+    region_edges({}).each { |a, b, _| group[find.call(a)] = find.call(b) }
+    (0...group.size).map { |i| find.call(i) }
+  end
+
+  # the even ends are the ways out of an area toward the next one and the odd ends the ways in, a way out always
+  # leads to another area's way in, so walking forward you arrive where the normal game has you arrive and the far
+  # side of an area, past its bosses and locked doors, is only ever reached by walking through it
+  def self.try_doors(rng)
+    group = door_groups
+    outs = Hash.new { |h, k| h[k] = [] }
+    ins = Hash.new { |h, k| h[k] = [] }
+    (0...RandoData::DOORS.size).each do |e|
+      if e.even?
+        outs[group[RandoData::DOORS[e][0]]] << e
+      else
+        ins[group[RandoData::DOORS[e][0]]] << e
+      end
+    end
+    start = group[0]
+    open = outs[start].dup
+    spare = ins[start].dup
+    waiting = (outs.keys + ins.keys).uniq - [start]
+    pairs = {}
+    until waiting.empty?
+      # a group with no way out must not take the last open way out while other groups still wait
+      choices = waiting.select { |g| !ins[g].empty? && (open.size > 1 || !outs[g].empty? || waiting.size == 1) }
+      return nil if open.empty? || choices.empty?
+      g = rng.pick(choices)
+      a = open.delete_at(rng.below(open.size))
+      b = rng.pick(ins[g])
+      pairs[a] = b
+      pairs[b] = a
+      open.concat(outs[g])
+      spare.concat(ins[g] - [b])
+      waiting.delete(g)
+    end
+    spare = rng.shuffle(spare)
+    open.each do |a|
+      index = spare.index { |b| RandoData::DOORS[b][0] != RandoData::DOORS[a][0] }
+      return nil unless index
+      b = spare.delete_at(index)
+      pairs[a] = b
+      pairs[b] = a
+    end
+    pairs
+  end
+
+  def self.doors_beatable?(pairs, opts)
+    early = reachable(false, pairs)
+    return false unless reachable(true, pairs).size == RandoData::REGIONS.size
+    if opts[:loot]
+      safe_spots(loot_rows(opts), early).any? { |l| key_spot?(opts, l, [0, INVITATION]) }
+    else
+      RandoData::LOCATIONS.any? { |l| l[2] == 0 && l[3] == INVITATION && early[l[1]] }
+    end
+  end
+
+  # a shuffled door walks you to where the end it is paired with lands you
+  def self.rewrite_doors(map, map_id, pairs)
+    pairs.each do |e, partner|
+      land = RandoData::DOORS[partner][2]
+      RandoData::DOORS[e][1].each do |m, id, dest|
+        ev = m == map_id && map.events[id]
+        next unless ev
+        ev.pages.each do |page|
+          page.list.each do |c|
+            p = c.parameters
+            next unless c.code == 201 && p[0] == 0 && p[1] == dest
+            c.parameters = [0, land[0], land[1], land[2], land[3], p[5]]
+          end
+        end
+      end
+    end
   end
 
   def self.safe_spots(locs, seen)
@@ -444,7 +556,7 @@ module Rando
     index = pool.index { |p| p[0] == 0 && p[1] == INVITATION }
     if index
       item = pool.delete_at(index)
-      assign[rng.pick(safe_spots(locs, reachable(false)).select { |l| key_spot?(opts, l, item) })] = item
+      assign[rng.pick(safe_spots(locs, reachable(false, out[:doors])).select { |l| key_spot?(opts, l, item) })] = item
     end
     careful = pool.select { |p| careful?(p) }
     pool -= careful
@@ -646,6 +758,7 @@ module Rando
     r = data
     return unless r
     patch_library(map, map_id)
+    rewrite_doors(map, map_id, r[:doors]) if r[:doors]
     rooms = r[:rooms]
     RandoData::PRINCESSES.each_with_index do |room, i|
       next unless room[:map] == map_id && rooms[i] != i
@@ -977,6 +1090,15 @@ module Rando
       lines << "" << "[Princess rings]"
       PRINCESS_RINGS.each_with_index do |ring, i|
         lines << RandoData::PRINCESSES[i][:name] + "'s covenant: " + $data_armors[r[:rings][ring]].name
+      end
+    end
+    if r[:doors]
+      lines << "" << "[Area entrances]"
+      names = RandoData::REGIONS.map { |x| x[0] }
+      (0...RandoData::DOORS.size).each do |e|
+        p = r[:doors][e]
+        lines << names[RandoData::DOORS[e][0]] + " way to " + names[RandoData::DOORS[e ^ 1][0]] + " -> " +
+                 names[RandoData::DOORS[p][0]] + " at its way to " + names[RandoData::DOORS[p ^ 1][0]]
       end
     end
     lines << "" << "[Companions]"

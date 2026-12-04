@@ -391,6 +391,48 @@ for mid, m in maps.items():
 for d in drops:
     d.append(sorted(enemy_regions.get(d[0], set())))
 
+# area links the entrance shuffle may move, plain two way walks with no key, item or story condition
+# the Invitation gate, the Lost Empire, Kun-Yan, the Watched River turning into Red Hood's House,
+# the Behemoth route checkpoint, Atlantica to Hotel Poseidon and the Tainted Bog gate stay as they are
+SHUFFLED_LINKS = [
+    ("Holy Forest", "Forest of the Abandoned"), ("Holy Forest", "Behemoth Ranch"), ("Holy Forest", "Graveyard Town Elixir"),
+    ("Forest of the Abandoned", "Dust Sea"), ("Dust Sea", "Forest of Sabbath"), ("Sewers", "Rotten Burg"),
+    ("Rotten Burg", "Fort Ivern"), ("Rotten Burg", "Old Rotten Burg"), ("Behemoth Ranch", "Helsa Desert"),
+    ("Behemoth Ranch", "Jacob's Disused Mine"), ("Helsa Desert", "Garden of Snow"), ("Garden of Snow", "Wonderland"),
+    ("Wonderland", "Alice's Library"), ("Graveyard Town Elixir", "Skeleton Maze"),
+    ("Graveyard Town Elixir", "Wilhelm Bridge"), ("Skeleton Maze", "Abandoned Beach"), ("Wilhelm Bridge", "Secret Garden"),
+]
+
+
+def link_doors(src, dst):
+    """The touch events in src that walk you into dst, and the tile the first of them lands on."""
+    doors = []
+    landing = None
+    for mid in sorted(maps):
+        if mid == DEBUG_MAP or map_region.get(mid) != region_index[src]:
+            continue
+        for ev in sorted((maps[mid]["events"] or {}).values(), key=lambda e: e["id"]):
+            for page in ev["pages"]:
+                for c in page["list"]:
+                    q = c["parameters"]
+                    if c["code"] == 201 and q[0] == 0 and map_region.get(q[1]) == region_index[dst]:
+                        if [mid, ev["id"], q[1]] not in doors:
+                            doors.append([mid, ev["id"], q[1]])
+                        if landing is None:
+                            landing = [q[1], q[2], q[3], q[4]]
+    if not doors:
+        raise SystemExit(f"no way from {src} to {dst}")
+    return doors, landing
+
+
+# two ends per link, an end is [region, [[map, event, map it leads to]], where you land when you come in through it]
+doors = []
+for a, b in SHUFFLED_LINKS:
+    out_a, land_b = link_doors(a, b)
+    out_b, land_a = link_doors(b, a)
+    doors.append([region_index[a], out_a, land_a])
+    doors.append([region_index[b], out_b, land_b])
+
 
 def rb(v):
     if v is None:
@@ -509,6 +551,8 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # FAIRY_BOOKS  fairytale boss troop => the book item it drops
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays
 # BATTLE_BACKS troop => [floor picture, wall picture] its fight event shows, some bosses are drawn in it
+# DOORS        two ends per shuffled area link, [region, [[map, event, map it leads to]], [map, x, y, direction] you land on]
+#              coming in through it, ends 0 and 1 are the first link, 2 and 3 the second and so on
 # SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
 # SYNTHESIS_GOODS [kind, item id] the crow behind Red Hood's House makes from Candy
 # DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0,
@@ -541,6 +585,7 @@ lines.append("  FAIRY_BOSSES = " + rb(fairy_bosses))
 lines.append("  FAIRY_BOOKS = {" + ", ".join(f"{t} => {b}" for t, b in fairy_books.items()) + "}")
 lines += ["  BATTLE_MUSIC = {"] + [f"    {t} => {rb(v)}," for t, v in battle_music.items()] + ["  }"]
 lines += ["  BATTLE_BACKS = {"] + [f"    {t} => {rb(v)}," for t, v in battle_backs.items()] + ["  }"]
+lines += table("DOORS", doors)
 lines += table("SHOP_GOODS", shops)
 lines += table("SYNTHESIS_GOODS", synthesis)
 lines += table("DROPS", drops)
