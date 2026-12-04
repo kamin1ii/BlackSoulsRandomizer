@@ -48,6 +48,8 @@ module Rando
   JEANNE_ACTOR = 12
   RAPUNZEL_DEAD_SWITCH = 178
   # set when each princess dies, in the order Frog, Rapunzel, Snow White, Little Mermaid
+  # their Favor rings in the same order
+  PRINCESS_RINGS = [105, 108, 107, 106]
   PRINCESS_DEAD_SWITCHES = [179, 178, 176, 177]
   PRINCESS_COUNT_VARIABLE = 34
   FROG = 0
@@ -104,6 +106,7 @@ module Rando
     [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
     [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
     [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there."],
+    [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
@@ -113,7 +116,7 @@ module Rando
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :princess_rings => false, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -183,6 +186,7 @@ module Rando
     assign = opts[:loot] ? roll_loot(opts, out) : nil
     out[:drops] = opts[:drops] ? roll_drops(opts, out, assign) : []
     out[:shops] = opts[:shops] ? roll_shops(opts) : {}
+    out[:rings] = opts[:princess_rings] ? roll_rings(opts) : {}
     place_witch_flame(out)
     out
   end
@@ -218,6 +222,21 @@ module Rando
     order = [0, 1, 2, 3]
     return order unless opts[:princesses]
     RandoRng.new(opts[:seed], "princesses").shuffle(order)
+  end
+
+  # each princess covenant hands out the Favor ring of a random princess, her own included
+  def self.roll_rings(opts)
+    placed = RandoRng.new(opts[:seed], "rings").shuffle(PRINCESS_RINGS)
+    out = {}
+    PRINCESS_RINGS.each_with_index { |ring, i| out[ring] = placed[i] }
+    out
+  end
+
+  # the ring a covenant gives in place of its own
+  def self.princess_ring(params)
+    r = data
+    return nil unless r && r[:rings] && params[1] == 0 && params[2] == 0
+    r[:rings][params[0]]
   end
 
   def self.roll_persona(opts)
@@ -954,6 +973,12 @@ module Rando
     r[:rooms].each_with_index do |who, room|
       lines << RandoData::PRINCESSES[room][:name] + "'s room: " + RandoData::PRINCESSES[who][:name]
     end
+    unless (r[:rings] || {}).empty?
+      lines << "" << "[Princess rings]"
+      PRINCESS_RINGS.each_with_index do |ring, i|
+        lines << RandoData::PRINCESSES[i][:name] + "'s covenant: " + $data_armors[r[:rings][ring]].name
+      end
+    end
     lines << "" << "[Companions]"
     r[:persona].each { |slot, who| lines << "Where you meet " + $data_actors[slot].name + ": " + $data_actors[who].name }
     lines << "" << "[Fights]"
@@ -1078,7 +1103,16 @@ class Game_Interpreter
   alias rando_command_128 command_128
   def command_128
     return true if rando_grant
-    rando_command_128
+    ring = Rando.princess_ring(@params)
+    return rando_command_128 unless ring
+    saved = @params
+    @params = saved.dup
+    @params[0] = ring
+    begin
+      rando_command_128
+    ensure
+      @params = saved
+    end
   end
 
   alias rando_command_301 command_301
