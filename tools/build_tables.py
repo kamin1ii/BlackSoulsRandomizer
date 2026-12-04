@@ -265,9 +265,26 @@ fairy_books = {t: sorted(books_dropped(t))[0] for t in fairy_bosses if books_dro
 # boss rewards only trade with boss rewards so regular enemies cannot be farmed for them
 boss_enemies = {e for t in boss_ids + sorted(PRINCESS_TROOPS) for e in troop_enemy_ids(t)}
 vanilla_enemies = {e for t in FIXED_TROOPS | UNSHUFFLED for e in troop_enemy_ids(t)}
+# enemies some fight in the game uses, the rest are spare copies nobody can meet
+fought_enemies = set()
+fought_lists = [ce["list"] for ce in commons if ce]
+for m in maps.values():
+    for enc in m["encounter_list"] or []:
+        fought_enemies.update(troop_enemy_ids(enc["troop_id"]))
+    for ev in (m["events"] or {}).values():
+        for page in ev["pages"]:
+            fought_lists.append(page["list"])
+for cmds in fought_lists:
+    for c in cmds:
+        if c["code"] == 301 and c["parameters"][0] == 0 and 0 < c["parameters"][1] < len(troops) and troops[c["parameters"][1]]:
+            fought_enemies.update(troop_enemy_ids(c["parameters"][1]))
+
 drops = []
 for e in enemies:
     if not e or e["id"] in vanilla_enemies - boss_enemies:
+        continue
+    # an item moved onto an enemy nobody can fight would be lost
+    if e["id"] not in fought_enemies:
         continue
     for index, d in enumerate(e["drop_items"]):
         if not d["kind"]:
@@ -298,6 +315,81 @@ for loc in locations:
     flags |= 32 if quest_item else 0
     rows.append([[key] + loc.get("alt_keys", []), region_index[loc["area"]], kind, loc["id"], loc["amount"], flags,
                  loc["name"].replace("Fort Ivern - Prologue", "Prologue -")])
+
+# the maps of each region, the same table the Archipelago world uses
+REGION_MAPS = {
+    "Holy Forest": [10, 11, 13, 14, 15, 114],
+    "Watched River": [85, 86],
+    "Red Hood's House": [1, 3, 5, 89],
+    "Forest of the Abandoned": [18, 19, 20, 16, 21, 22],
+    "Dust Sea": [115, 116, 117, 118],
+    "Forest of Sabbath": [136, 137],
+    "Sewers": [23, 24, 25, 26],
+    "Rotten Burg": [27, 28, 30, 31, 33, 131, 144, 149, 150],
+    "Rotten Burg Locked Rooms": [32, 111],
+    "Old Rotten Burg": [134, 135],
+    "Fort Ivern": [9, 6, 2, 34],
+    "Lost Empire": [88, 95, 96, 87, 90, 91, 92, 93],
+    "Behemoth Ranch": [35, 36, 37, 38, 50, 51, 102],
+    "Jacob's Disused Mine": [39, 40, 41, 42, 43, 108],
+    "Valley Checkpoint": [45, 46, 103],
+    "Gothel's Tower": [60, 62, 63, 64, 65, 66],
+    "Helsa Desert": [49, 47],
+    "Garden of Snow": [52, 48, 54, 55, 53],
+    "Wonderland": [56, 83, 107, 138],
+    "Alice's Library": [101, 104],
+    "Graveyard Town Elixir": [67, 68],
+    "Elixir Locked House": [57],
+    "Skeleton Maze": [69, 70, 73, 75, 110, 113, 119, 142],
+    "Abandoned Beach": [71],
+    "Atlantica": [72, 78, 76, 74],
+    "Atlantica Locked House": [143],
+    "Hotel Poseidon": [77],
+    "Hotel Poseidon Locked Room": [84],
+    "Wilhelm Bridge": [79],
+    "Secret Garden": [81, 80, 94],
+    "Tainted Bog": [82],
+    "Kun-Yan": [4, 8, 12, 17, 130, 132, 133],
+}
+map_region = {}
+for name, region_maps in REGION_MAPS.items():
+    for mid in region_maps:
+        map_region[mid] = region_index[name]
+# a map missing from the table belongs to the region of its pickups, or of the map it sits under
+for loc in locations:
+    map_region.setdefault(int(loc["key"].split(":")[0]), region_index[loc["area"]])
+
+
+def region_of_map(mid):
+    seen = set()
+    while mid in infos and mid not in seen:
+        if mid in map_region:
+            return map_region[mid]
+        seen.add(mid)
+        mid = infos[mid]["parent_id"]
+    return None
+
+
+# every region an enemy is fought in, from encounters and battle events
+enemy_regions = {}
+for mid, m in maps.items():
+    if mid == DEBUG_MAP:
+        continue
+    region = region_of_map(mid)
+    if region is None:
+        continue
+    fought = [enc["troop_id"] for enc in m["encounter_list"] or []]
+    for ev in (m["events"] or {}).values():
+        for page in ev["pages"]:
+            for c in page["list"]:
+                if c["code"] == 301 and c["parameters"][0] == 0:
+                    fought.append(c["parameters"][1])
+    for tid in fought:
+        if 0 < tid < len(troops) and troops[tid]:
+            for eid in troop_enemy_ids(tid):
+                enemy_regions.setdefault(eid, set()).add(region)
+for d in drops:
+    d.append(sorted(enemy_regions.get(d[0], set())))
 
 
 def rb(v):
@@ -419,7 +511,8 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # BATTLE_BACKS troop => [floor picture, wall picture] its fight event shows, some bosses are drawn in it
 # SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
 # SYNTHESIS_GOODS [kind, item id] the crow behind Red Hood's House makes from Candy
-# DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0]
+# DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0,
+#              region indexes the enemy is fought in]
 # LOCATIONS    [[event keys], region index, kind, item id, amount, flags, name]
 #              an event key joins the map, event, page and command numbers, flags add up 1 quest 4 prologue 8 book 16 covenant ring
 #              32 quest item
@@ -434,6 +527,8 @@ lines = HEADER.split("\n") + ["module RandoData"]
 lines += table("REGIONS", regions)
 lines.append("  PRINCESS_REGIONS = " + rb([region_index[r] for r in PRINCESS_REGIONS]))
 lines.append("  IVERN_REGION = " + str(region_index["Fort Ivern"]))
+# the DLC areas, the Ending D dungeon and the forest past the Trashlord Kraken
+lines.append("  DLC_REGIONS = " + rb([region_index["Kun-Yan"], region_index["Forest of Sabbath"]]))
 lines += table("PRINCESSES", princesses)
 lines += table("COMPANIONS", companions)
 lines.append("  COMPANION_TROOPS = " + rb(sorted(COMPANION_TROOPS)))

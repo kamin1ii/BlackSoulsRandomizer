@@ -103,6 +103,7 @@ module Rando
     [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
     [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
     [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
+    [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
@@ -112,7 +113,7 @@ module Rando
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :princesses => true, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -375,6 +376,37 @@ module Rando
     end
   end
 
+  # the DLC areas and every region you only reach through them
+  def self.dlc_region?(index)
+    while index && index >= 0
+      return true if RandoData::DLC_REGIONS.include?(index)
+      index = RandoData::REGIONS[index][1]
+    end
+    false
+  end
+
+  # with the option on a key item only lands in a DLC area where the normal game already puts it
+  def self.key_spot?(opts, spot, item)
+    return true unless opts[:dlc_safe] && dlc_region?(spot[1])
+    spot[2] == item[0] && spot[3] == item[1]
+  end
+
+  # a quest item drops from an enemy you meet outside the DLC areas, unless that enemy drops it normally
+  def self.drop_ok?(row, item)
+    return true unless quest_item?(item)
+    return true if row[2] == item[0] && row[3] == item[1]
+    row[6].any? { |r| !dlc_region?(r) }
+  end
+
+  def self.keep_drops_outside_dlc(rng, rows, items)
+    rows.each_with_index do |d, i|
+      next if drop_ok?(d, items[i])
+      others = (0...rows.size).select { |k| !quest_item?(items[k]) && drop_ok?(rows[k], items[i]) }
+      j = rng.pick(others)
+      items[i], items[j] = items[j], items[i]
+    end
+  end
+
   def self.quest_item?(item)
     RandoData::QUEST_ITEMS.include?([item[0], item[1]])
   end
@@ -393,14 +425,14 @@ module Rando
     index = pool.index { |p| p[0] == 0 && p[1] == INVITATION }
     if index
       item = pool.delete_at(index)
-      assign[rng.pick(safe_spots(locs, reachable(false)))] = item
+      assign[rng.pick(safe_spots(locs, reachable(false)).select { |l| key_spot?(opts, l, item) })] = item
     end
     careful = pool.select { |p| careful?(p) }
     pool -= careful
     free = rng.shuffle(locs.reject { |l| assign[l] })
     safe = free.select { |l| l[5] & (FLAG_QUEST | FLAG_PROLOGUE) == 0 }
     careful.each do |item|
-      spot = safe.shift
+      spot = safe.delete_at(safe.index { |l| !quest_item?(item) || key_spot?(opts, l, item) })
       assign[spot] = item
       free.delete(spot)
     end
@@ -427,6 +459,7 @@ module Rando
     groups.keys.sort.each do |key|
       rows = groups[key]
       items = rng.shuffle(rows.map { |d| [d[2], d[3]] })
+      keep_drops_outside_dlc(rng, rows, items) if opts[:dlc_safe]
       rows.each_with_index { |d, i| result << [d[0], d[1], items[i][0], items[i][1]] }
     end
     trade_boss_gear(rng, result, out, assign) if assign
