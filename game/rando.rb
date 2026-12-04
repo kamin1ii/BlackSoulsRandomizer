@@ -100,28 +100,30 @@ module Rando
   FLAG_COVENANT = 16
   FLAG_QUEST_ITEM = 32
 
+  # items first, then the world, then the fights
   OPTIONS = [
     [:enabled, "Randomizer", "Turn this off to play the normal game."],
-    [:loot, "Random loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it."],
-    [:gifts, "Shuffle starting gifts", "Alice offers four random items in place of the Master Key, Life Ring, Candy and Divine Blessing."],
-    [:drops, "Random drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses."],
-    [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
+    [:loot, "Shuffle loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it."],
     [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
     [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
     [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
     [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there."],
+    [:gifts, "Shuffle starting gifts", "Alice offers four random items in place of the Master Key, Life Ring, Candy and Divine Blessing."],
+    [:drops, "Shuffle drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses."],
+    [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
     [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random."],
     [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas, the way into Atlantica too. Locked doors and story paths stay."],
+    [:area_scaling, "Scale shuffled areas", "Areas get harder the farther they are from the Holy Forest, like in the normal game."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
+    [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
     [:scaling, "Scale bosses", "Scales a shuffled boss to the fight it replaces."],
     [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits keep their souls and music."],
     [:enemy_scaling, "Scale enemies", "Scales shuffled enemies to the group they replace. Off keeps their own strength and souls."],
-    [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
-    [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
+    [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :princess_rings => false, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :area_scaling => true, :princess_rings => false, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -187,6 +189,8 @@ module Rando
     out[:beauty_carries] = !opts[:books] && !(opts[:special] && opts[:bosses])
     out[:rooms] = roll_rooms(opts)
     out[:doors] = opts[:entrances] ? roll_doors(opts) : nil
+    out[:area_scale] = opts[:area_scaling] && out[:doors] ? roll_area_scale(out[:doors], RandoData::REGION_POWER) : nil
+    out[:boss_scale] = opts[:area_scaling] && out[:doors] ? roll_area_scale(out[:doors], RandoData::BOSS_POWER) : nil
     out[:persona] = roll_persona(opts)
     out[:swaps] = roll_swaps(opts, out[:rooms], out[:persona])
     assign = opts[:loot] ? roll_loot(opts, out) : nil
@@ -454,6 +458,109 @@ module Rando
       end
     end
     seen
+  end
+
+  # how many links away from the Holy Forest each region is, doors are the shuffled area links or nil
+  def self.region_depths(doors)
+    edges = region_edges(doors)
+    depth = { 0 => 0 }
+    frontier = [0]
+    until frontier.empty?
+      found = []
+      frontier.each do |from|
+        edges.each do |a, b, _|
+          next unless a == from && !depth.key?(b)
+          depth[b] = depth[from] + 1
+          found << b
+        end
+      end
+      frontier = found
+    end
+    depth
+  end
+
+  # hp, attack, defense, agility and souls
+  POWER_STATS = 5
+
+  # the normal game's difficulty at each distance, the strongest typical enemies met so far, so it never drops
+  def self.difficulty_curve(table = RandoData::REGION_POWER)
+    before = region_depths(nil)
+    by_depth = {}
+    table.each do |region, power|
+      (by_depth[before[region]] ||= []) << power if before[region]
+    end
+    levels = []
+    strongest = nil
+    (0..by_depth.keys.max).each do |d|
+      if by_depth[d]
+        middle = (0...POWER_STATS).map { |i| by_depth[d].map { |p| p[i] }.sort[by_depth[d].size / 2] }
+        strongest = strongest ? (0...POWER_STATS).map { |i| [strongest[i], middle[i]].max } : middle
+      end
+      levels << strongest
+    end
+    first = levels.compact.first
+    levels.map { |l| l || first }
+  end
+
+  # how hard a region's fights are, a region without any counts like the normal game at its distance
+  def self.region_power(region, table, levels, before)
+    table[region] || levels[[before[region] || 0, levels.size - 1].min]
+  end
+
+  # the normal game's typical fights from easiest to hardest, each stat sorted on its own
+  def self.difficulty_order(table)
+    powers = table.values
+    (0...POWER_STATS).map { |i| powers.map { |p| p[i] }.sort }.transpose
+  end
+
+  # how hard a region should fight, areas are lined up by how many links they are from the Holy Forest and the
+  # closest fights like the normal game's easiest area, the farthest like its hardest, so it only gets harder
+  def self.area_targets(doors, table)
+    after = region_depths(doors)
+    order = difficulty_order(table)
+    regions = after.keys - [0]
+    targets = {}
+    regions.each do |r|
+      closer = regions.count { |x| after[x] < after[r] }
+      same = regions.count { |x| after[x] == after[r] }
+      place = (closer + (same - 1) / 2.0) / [regions.size - 1, 1].max
+      targets[r] = order[(place * (order.size - 1)).round]
+    end
+    targets
+  end
+
+  # each region's fights scale from how hard they normally are to how hard their place in the seed should be,
+  # table is the regular enemies or the bosses, each climbs at its own pace in the normal game
+  def self.roll_area_scale(doors, table)
+    levels = difficulty_curve(table)
+    before = region_depths(nil)
+    factor = {}
+    area_targets(doors, table).each do |r, to|
+      own = region_power(r, table, levels, before)
+      factor[r] = (0...POWER_STATS).map { |i| own[i] > 0 ? to[i].to_f / own[i] : 1.0 }
+    end
+    factor.reject { |_, f| f.all? { |x| (x - 1).abs <= 0.02 } }
+  end
+
+  # a regular enemy group rather than a boss, princess or companion fight
+  def self.regular_troop?(troop)
+    @regular_troops ||= RandoData::ENEMIES.map { |row| [row[0], true] }.to_h
+    @regular_troops[troop] || false
+  end
+
+  # the scale of this fight, its swap scale times the scale of the area it is fought in, a boss goes by the
+  # boss curve, saves rolled before it scale bosses like regular enemies
+  def self.fight_scale
+    swap = $game_temp && $game_temp.rando_scale
+    r = data
+    areas = r && r[:area_scale]
+    areas = r[:boss_scale] if areas && $game_temp && $game_temp.rando_boss && r[:boss_scale]
+    region = areas && $game_map && RandoData::MAP_REGIONS[$game_map.map_id]
+    area = region && areas[region]
+    return swap unless area
+    base = swap || [0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    souls = area[4] || 1.0
+    [base[0], base[1] * area[0], base[2] * area[1], base[3] * area[2], base[4] * area[3], base[5] * souls] + base[6..-1].to_a
   end
 
   # every area link leads somewhere else, all areas stay reachable and the Invitation always has a place
@@ -1197,7 +1304,7 @@ class Game_System
 end
 
 class Game_Temp
-  attr_accessor :rando_scale, :rando_slot, :rando_look
+  attr_accessor :rando_scale, :rando_slot, :rando_look, :rando_boss
 end
 
 class Game_Switches
@@ -1311,6 +1418,8 @@ class Game_Interpreter
     return rando_command_301 if $game_party.in_battle
     $game_temp.rando_scale = nil
     $game_temp.rando_slot = nil
+    troop = @params[0] == 0 ? @params[1] : $game_variables[@params[1]]
+    $game_temp.rando_boss = !Rando.regular_troop?(troop % Rando::SLOT_FIGHT_BASE)
     r = Rando.data
     swap = r && @params[0] == 0 ? r[:swaps][@params[1]] : nil
     return rando_command_301 unless swap
@@ -1343,6 +1452,7 @@ class Game_Player
     troop_id = rando_make_encounter_troop_id
     $game_temp.rando_scale = nil
     $game_temp.rando_slot = nil
+    $game_temp.rando_boss = false
     r = Rando.data
     swap = r && r[:swaps][troop_id]
     return troop_id unless swap
@@ -1357,7 +1467,7 @@ class Game_Enemy
   alias rando_param_base param_base
   def param_base(param_id)
     value = rando_param_base(param_id)
-    scale = $game_temp && $game_temp.rando_scale
+    scale = Rando.fight_scale
     return value unless scale
     case param_id
     when 0 then [(value * scale[1]).to_i, 1].max
@@ -1371,7 +1481,7 @@ class Game_Enemy
   alias rando_gold gold
   def gold
     value = rando_gold
-    scale = $game_temp && $game_temp.rando_scale
+    scale = Rando.fight_scale
     scale ? (value * scale[5]).to_i : value
   end
 end
@@ -1409,7 +1519,7 @@ class RPG::UsableItem::Damage
   alias rando_eval eval unless method_defined?(:rando_eval)
   def eval(a, b, v)
     value = rando_eval(a, b, v)
-    scale = $game_temp && $game_temp.rando_scale
+    scale = Rando.fight_scale
     return value unless scale && a.enemy?
     # skills with a flat damage number ignore the attack stat
     formula =~ /\A\s*\d+\s*\z/ ? value * scale[2] : value

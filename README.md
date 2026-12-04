@@ -21,6 +21,7 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 - The four princess Favor rings, off by default. Each princess covenant gives one of them at random
 - The rooms of the four demonic princesses (Princess Frog can be found at Atlantica for example)
 - Area entrances
+- Scale shuffled areas. With area entrances shuffled, areas get harder the farther they are from the Holy Forest, like in the normal game
 - Bosses, including story fights like the prologue dragon and Behemoth, scaled to the fight they replace.
 - Enemy groups, including the prologue, scaled the same way unless you turn enemy scaling off. White Rabbits keep their souls, drops and music wherever they go
 - Shop stock and what the Candy crow behind Red Hood's House makes, off by default. The Master Key and Candy stay where they are

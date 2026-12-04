@@ -441,6 +441,46 @@ def link_doors(src, dst):
     return doors, landing
 
 
+# how hard each region's regular enemies are, the median of its encounter groups [hp, attack, defense, agility]
+# the shuffled area scaling compares these along the normal game's way out from the Holy Forest
+def median(values):
+    values = sorted(values)
+    return values[len(values) // 2]
+
+
+region_power = {}
+for region in range(len(REGIONS)):
+    groups = []
+    for mid, m in maps.items():
+        if mid == DEBUG_MAP or map_region.get(mid) != region:
+            continue
+        for enc in m["encounter_list"] or []:
+            stats = troop_stats(enc["troop_id"])
+            # the White Rabbits are a souls farm with a huge attack, they would make Wonderland look far harder
+            if stats and stats[8] != "White Rabbit":
+                groups.append(stats)
+    if groups:
+        region_power[region] = [median([g[i] for g in groups]) for i in (1, 2, 3, 4, 5)]
+
+# the same for the weakest boss each region's maps start, its main boss and not an optional superboss, bosses
+# climb far less steeply than regular enemies
+boss_groups = {}
+for mid, m in maps.items():
+    region = map_region.get(mid)
+    if mid == DEBUG_MAP or region is None:
+        continue
+    for ev in (m["events"] or {}).values():
+        for page in ev["pages"]:
+            for c in page["list"]:
+                # the Bandersnatch is a souls farm worth a million souls, it would set the end of the curve
+                if c["code"] == 301 and c["parameters"][0] == 0 and c["parameters"][1] in boss_ids and troop_stats(c["parameters"][1])[8] != "Bandersnatch":
+                    boss_groups.setdefault(region, {})[c["parameters"][1]] = troop_stats(c["parameters"][1])
+boss_power = {}
+for region, found in boss_groups.items():
+    weakest = min(found.values(), key=lambda g: g[1])
+    boss_power[region] = weakest[1:6]
+
+
 # landings that sit on a boss, the Bandersnatch waits on the doorstep of Alice's Library and you only stand
 # there after the fight, so coming in that way lands you in the plaza in front of it
 LANDING_OVERRIDES = {(107, 30, 26): [107, 30, 28, 8]}
@@ -610,6 +650,9 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # FAIRY_BOOKS  fairytale boss troop => the book item it drops
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays
 # BATTLE_BACKS troop => [floor picture, wall picture] its fight event shows, some bosses are drawn in it
+# MAP_REGIONS  map => the region it belongs to
+# REGION_POWER region => [hp, attack, defense, agility, souls] of its typical encounter group
+# BOSS_POWER   region => the same for the weakest boss its maps start
 # DOORS        two ends per shuffled area link, [region, [[map, event, map it leads to]], [map, x, y, direction] you land on]
 #              coming in through it, ends 0 and 1 are the first link, 2 and 3 the second and so on
 # SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
@@ -644,6 +687,9 @@ lines.append("  FAIRY_BOSSES = " + rb(fairy_bosses))
 lines.append("  FAIRY_BOOKS = {" + ", ".join(f"{t} => {b}" for t, b in fairy_books.items()) + "}")
 lines += ["  BATTLE_MUSIC = {"] + [f"    {t} => {rb(v)}," for t, v in battle_music.items()] + ["  }"]
 lines += ["  BATTLE_BACKS = {"] + [f"    {t} => {rb(v)}," for t, v in battle_backs.items()] + ["  }"]
+lines.append("  MAP_REGIONS = {" + ", ".join(f"{m} => {r}" for m, r in sorted(map_region.items())) + "}")
+lines.append("  REGION_POWER = {" + ", ".join(f"{r} => {rb(v)}" for r, v in sorted(region_power.items())) + "}")
+lines.append("  BOSS_POWER = {" + ", ".join(f"{r} => {rb(v)}" for r, v in sorted(boss_power.items())) + "}")
 lines += table("DOORS", doors)
 lines += table("SHOP_GOODS", shops)
 lines += table("SYNTHESIS_GOODS", synthesis)
