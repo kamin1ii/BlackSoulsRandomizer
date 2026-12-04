@@ -14,6 +14,7 @@ MOD_SCRIPT_TITLE = "Randomizer"
 # optional parts, both off unless picked in the installer
 EXTRAS = {"controller": "Controller support (Xbox pads)", "window": "Window resizing (drag the edges or press F6)"}
 EXTRAS_FILE = "Randomizer/install.txt"
+DEFAULT_FOLDER = "BLACK SOULS Randomizer"
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 VERSION = re.search(r'VERSION = "([^"]+)"', (BUNDLE / "game" / "rando.rb").read_text(encoding="utf-8")).group(1)
 
@@ -288,7 +289,12 @@ def install(source, target=None, extras=None, log=print):
     source = find_game_root(source)
     target = Path(target) if target else source.parent / (source.name + " Randomizer")
     if source.resolve() == target.resolve():
-        raise ValueError("Pick a different folder for the randomizer copy, your normal game stays as it is")
+        raise ValueError("Install to a different folder, your normal game stays as it is")
+    if (source / "Randomizer").is_dir():
+        raise ValueError(f"{source} already has the randomizer. Pick your normal BLACK SOULS folder, or use Update for this one")
+    # installing over a copy would bring back the original game files, Update keeps its saves and edits
+    if (target / "Randomizer").is_dir():
+        raise ValueError(f"{target} already has the randomizer. Use Update to update it")
 
     def skip_saves(_dir, names):
         return [n for n in names if n.lower().startswith("save") and ".rvdata2" in n.lower()]
@@ -308,41 +314,106 @@ def gui():
     import tkinter as tk
     from tkinter import filedialog, messagebox
 
+    title = "BLACK SOULS Randomizer"
     root = tk.Tk()
-    root.title(f"BLACK SOULS Randomizer v{VERSION}")
+    root.title(f"{title} v{VERSION}")
     root.resizable(False, False)
-    path = tk.StringVar()
-    status = tk.StringVar(value="Pick your BLACK SOULS folder. Your normal game and saves are not touched.")
+    icon = BUNDLE / "assets" / "icon.ico"
+    if icon.exists():
+        root.iconbitmap(default=str(icon))
+    game = tk.StringVar()
+    place = tk.StringVar()
+    installed = tk.StringVar()
+    status = tk.StringVar(value="Install copies your game to a new folder and adds the randomizer there, your normal game and saves are not touched. Update moves an installed randomizer to this version and keeps its saves and edits.")
     picked = {key: tk.BooleanVar(value=False) for key in EXTRAS}
+    buttons = []
 
-    def browse():
-        chosen = filedialog.askdirectory(title="Folder with Game.exe")
-        if chosen:
-            path.set(chosen)
-
-    def run():
-        if not path.get():
-            messagebox.showerror("BLACK SOULS Randomizer", "Pick your BLACK SOULS folder first.")
+    def browse_game():
+        chosen = filedialog.askdirectory(title="Your BLACK SOULS folder, the one with Game.exe")
+        if not chosen:
             return
-        button.config(state="disabled")
+        game.set(chosen)
+        if not place.get():
+            place.set(str(Path(chosen).parent / DEFAULT_FOLDER))
+
+    def browse_place():
+        chosen = filedialog.askdirectory(title="Install to")
+        if not chosen:
+            return
+        # like other installers, a folder that already has files gets the randomizer's own folder inside it
+        folder = Path(chosen)
+        if any(folder.iterdir()):
+            folder = folder / DEFAULT_FOLDER
+        place.set(str(folder))
+
+    def browse_installed():
+        chosen = filedialog.askdirectory(title="Your installed randomizer folder")
+        if not chosen:
+            return
+        installed.set(chosen)
+        # show what it was installed with, Update keeps whatever is ticked
+        for key, on in load_extras(Path(chosen)).items():
+            picked[key].set(on)
+
+    def busy(on):
+        for button in buttons:
+            button.config(state="disabled" if on else "normal")
+
+    def start(job):
+        busy(True)
 
         def work():
             try:
-                extras = {key: var.get() for key, var in picked.items()}
-                install(path.get(), extras=extras, log=lambda text: root.after(0, status.set, text))
+                job()
             except Exception as error:
-                root.after(0, messagebox.showerror, "BLACK SOULS Randomizer", str(error))
-            root.after(0, lambda: button.config(state="normal"))
+                root.after(0, messagebox.showerror, title, str(error))
+            root.after(0, busy, False)
 
         threading.Thread(target=work, daemon=True).start()
 
-    tk.Entry(root, textvariable=path, width=58).grid(row=0, column=0, padx=8, pady=8)
-    tk.Button(root, text="Browse", command=browse).grid(row=0, column=1, padx=(0, 8))
-    for row, (key, label) in enumerate(EXTRAS.items(), start=1):
-        tk.Checkbutton(root, text=label, variable=picked[key]).grid(row=row, column=0, columnspan=2, sticky="w", padx=8)
-    button = tk.Button(root, text="Install", command=run, width=14)
-    button.grid(row=len(EXTRAS) + 1, column=0, columnspan=2, pady=8)
-    tk.Label(root, textvariable=status, wraplength=480).grid(row=len(EXTRAS) + 2, column=0, columnspan=2, padx=8, pady=(0, 8))
+    def log(text):
+        root.after(0, status.set, text)
+
+    def run_install():
+        if not game.get() or not place.get().strip():
+            messagebox.showerror(title, "Pick your BLACK SOULS folder and where to install first.")
+            return
+        extras = {key: var.get() for key, var in picked.items()}
+        start(lambda: install(game.get(), place.get().strip(), extras=extras, log=log))
+
+    def run_update():
+        if not installed.get():
+            messagebox.showerror(title, "Pick your installed randomizer folder first.")
+            return
+        if not (Path(installed.get()) / "Randomizer").is_dir():
+            messagebox.showerror(title, "That folder has no randomizer in it, pick the folder you installed to before.")
+            return
+        extras = {key: var.get() for key, var in picked.items()}
+        start(lambda: update(installed.get(), extras=extras, log=log))
+
+    def section(row, text):
+        tk.Label(root, text=text, font=("TkDefaultFont", 10, "bold")).grid(row=row, column=0, columnspan=3, sticky="w", padx=8, pady=(10, 2))
+
+    def field(row, label, var, command=None):
+        tk.Label(root, text=label).grid(row=row, column=0, sticky="w", padx=8)
+        tk.Entry(root, textvariable=var, width=52).grid(row=row, column=1, pady=2)
+        if command:
+            tk.Button(root, text="Browse", command=command).grid(row=row, column=2, padx=8)
+
+    section(0, "Install")
+    field(1, "BLACK SOULS folder", game, browse_game)
+    field(2, "Install to", place, browse_place)
+    install_button = tk.Button(root, text="Install", command=run_install, width=16)
+    install_button.grid(row=3, column=1, pady=6)
+    section(4, "Update")
+    field(5, "Installed folder", installed, browse_installed)
+    update_button = tk.Button(root, text="Update", command=run_update, width=16)
+    update_button.grid(row=6, column=1, pady=6)
+    buttons.extend([install_button, update_button])
+    section(7, "Optional features")
+    for row, (key, label) in enumerate(EXTRAS.items(), start=8):
+        tk.Checkbutton(root, text=label, variable=picked[key]).grid(row=row, column=0, columnspan=3, sticky="w", padx=8)
+    tk.Label(root, textvariable=status, wraplength=520, justify="left").grid(row=8 + len(EXTRAS), column=0, columnspan=3, padx=8, pady=(8, 10), sticky="w")
     root.mainloop()
 
 
