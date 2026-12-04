@@ -40,6 +40,9 @@ module Rando
   INVITATION = 52
   ASHES_ITEM = 55
   MASTER_KEY = 47
+  # Alice's present when you make your character, the four choices in the order she lists them
+  GIFT_EVENT = [97, 1]
+  GIFTS = [[0, 47], [2, 79], [0, 49], [0, 8]]
   # the game shows what you pick up only while this switch is on
   INFO_SWITCH = 22
   # the crow behind Red Hood's House takes Candy, so Candy stays in the item shop with the Master Key
@@ -100,6 +103,7 @@ module Rando
   OPTIONS = [
     [:enabled, "Randomizer", "Turn this off to play the normal game."],
     [:loot, "Random loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it."],
+    [:gifts, "Shuffle starting gifts", "Alice offers four random items in place of the Master Key, Life Ring, Candy and Divine Blessing."],
     [:drops, "Random drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses."],
     [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
     [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
@@ -117,7 +121,7 @@ module Rando
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."]
   ]
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :princess_rings => false, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :princess_rings => false, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -189,6 +193,7 @@ module Rando
     out[:drops] = opts[:drops] ? roll_drops(opts, out, assign) : []
     out[:shops] = opts[:shops] ? roll_shops(opts) : {}
     out[:rings] = opts[:princess_rings] ? roll_rings(opts) : {}
+    out[:gifts] = opts[:gifts] ? roll_gifts(opts) : nil
     place_witch_flame(out)
     out
   end
@@ -224,6 +229,53 @@ module Rando
     order = [0, 1, 2, 3]
     return order unless opts[:princesses]
     RandoRng.new(opts[:seed], "princesses").shuffle(order)
+  end
+
+  # four different items from the plain loot of the world, never a quest item, book, Favor ring or the Invitation
+  def self.roll_gifts(opts)
+    pool = []
+    RandoData::LOCATIONS.each do |l|
+      item = [l[2], l[3]]
+      next unless l[5] == 0 && !pool.include?(item) && !(item[0] == 0 && item[1] == INVITATION)
+      pool << item
+    end
+    RandoRng.new(opts[:seed], "gifts").shuffle(pool).first(GIFTS.size)
+  end
+
+  # Alice's choices name and hand out the shuffled gifts
+  def self.rewrite_gifts(map, gifts)
+    ev = map.events[GIFT_EVENT[1]]
+    return unless ev
+    tables = [$data_items, $data_weapons, $data_armors]
+    ev.pages.each do |page|
+      list = page.list
+      list.each_with_index do |c, i|
+        next unless c.code == 102 && c.parameters[0].size == GIFTS.size
+        branch = -1
+        given = []
+        (i + 1...list.size).each do |j|
+          d = list[j]
+          break if d.indent < c.indent || (d.indent == c.indent && d.code == 404)
+          branch += 1 if d.code == 402 && d.indent == c.indent
+          given << [branch, j] if [126, 127, 128].include?(d.code) && GIFTS[branch] == [d.code - 126, d.parameters[0]]
+        end
+        next unless given.size == GIFTS.size
+        names = gifts.map { |g| tables[g[0]][g[1]].name }
+        c.parameters = [names] + c.parameters[1..-1]
+        given.each do |b, j|
+          gift = gifts[b]
+          old = list[j]
+          params = [gift[1], 0, 0, 1]
+          params << false if gift[0] > 0
+          list[j] = RPG::EventCommand.new(126 + gift[0], old.indent, params)
+        end
+        (i + 1...list.size).each do |j|
+          d = list[j]
+          break if d.indent < c.indent || (d.indent == c.indent && d.code == 404)
+          d.parameters = [d.parameters[0], names[d.parameters[0]]] if d.code == 402 && d.indent == c.indent
+        end
+      end
+    end
   end
 
   # each princess covenant hands out the Favor ring of a random princess, her own included
@@ -759,6 +811,7 @@ module Rando
     return unless r
     patch_library(map, map_id)
     rewrite_doors(map, map_id, r[:doors]) if r[:doors]
+    rewrite_gifts(map, r[:gifts]) if r[:gifts] && map_id == GIFT_EVENT[0]
     rooms = r[:rooms]
     RandoData::PRINCESSES.each_with_index do |room, i|
       next unless room[:map] == map_id && rooms[i] != i
@@ -1091,6 +1144,10 @@ module Rando
       PRINCESS_RINGS.each_with_index do |ring, i|
         lines << RandoData::PRINCESSES[i][:name] + "'s covenant: " + $data_armors[r[:rings][ring]].name
       end
+    end
+    if r[:gifts]
+      lines << "" << "[Starting gifts]"
+      r[:gifts].each { |g| lines << item_name([g[0], g[1], 1]) }
     end
     if r[:doors]
       lines << "" << "[Area entrances]"

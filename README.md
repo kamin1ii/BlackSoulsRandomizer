@@ -15,6 +15,7 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 ## What it shuffles
 
 - Loot, with the Invitation to Atlantica always placed where you can reach it
+- Alice's starting present. Her four choices become four random items from the world's loot, named in the choice
 - Quest items like Jeanne's Ashes, the Desert Rose and the Kraken's Tentacle, never on a spot you can miss. On by default, turn off Quest items in chests to keep them in place
 - Quest items and the Invitation stay out of the DLC areas (the Ending D dungeon and the forest past the Kraken) unless they are there normally. On by default, turn off Key items outside DLC areas to allow them there
 - The four princess Favor rings, off by default. Each princess covenant gives one of them at random
