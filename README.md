@@ -17,7 +17,8 @@ Start Game.exe in the new folder and open Randomizer Options on the title screen
 - Loot, with the Invitation to Atlantica always placed where you can reach it
 - The rooms of the four demonic princesses (Princess Frog can be found at Atlantica for example)
 - Bosses, including story fights like the prologue dragon and Behemoth, scaled to the fight they replace.
-- Enemy groups, including the prologue, scaled the same way
+- Enemy groups, including the prologue, scaled the same way. White Rabbits keep their souls, drops and music wherever they go
+- Shop stock, off by default. The Master Key still shows up in the item shop when it normally would
 - Companions (Leaf, Dorothy, Elma, Victoria, Goose, Jeanne, Miranda, Red Hood, Catherine and Elisabeth). Where you would meet one companion you get another instead. Their walking sprites gets replaced in their recruitment events but keep the vanilla dialogue sprites.
 
 ## Quality of life
