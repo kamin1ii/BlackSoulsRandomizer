@@ -40,6 +40,8 @@ module Rando
   INVITATION = 52
   ASHES_ITEM = 55
   MASTER_KEY = 47
+  # the game shows what you pick up only while this switch is on
+  INFO_SWITCH = 22
   # the crow behind Red Hood's House takes Candy, so Candy stays in the item shop with the Master Key
   CANDY = 49
   UNSHUFFLED_GOODS = [[0, MASTER_KEY], [0, CANDY]]
@@ -499,6 +501,25 @@ module Rando
     jeanne = r ? r[:persona][JEANNE_ACTOR] : JEANNE_ACTOR
     $data_items[ASHES_ITEM].name = base[:ashes]
     $data_items[ASHES_ITEM].name = $data_actors[jeanne].name + "'s Ashes" if jeanne != JEANNE_ACTOR
+    restore_info_popup
+  end
+
+  # the companion summons turn the pickup popup off and leave without turning it back on,
+  # so every common event that only turns it off turns it on again wherever it ends
+  def self.restore_info_popup
+    $data_common_events.each do |ce|
+      next unless ce
+      sets = ce.list.select { |c| c.code == 121 && c.parameters[0] <= INFO_SWITCH && INFO_SWITCH <= c.parameters[1] }
+      next unless sets.any? { |c| c.parameters[2] == 1 } && sets.none? { |c| c.parameters[2] == 0 }
+      list = []
+      ce.list.each_with_index do |c, i|
+        if c.code == 115 || i == ce.list.size - 1
+          list << RPG::EventCommand.new(121, c.indent, [INFO_SWITCH, INFO_SWITCH, 0])
+        end
+        list << c
+      end
+      ce.list = list
+    end
   end
 
   def self.moved?(princess)
