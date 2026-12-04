@@ -119,7 +119,7 @@ module Rando
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
     [:scaling, "Scale bosses", "Scales a shuffled boss to the fight it replaces."],
-    [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits keep their souls and music."],
+    [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits and whatever takes their spots pay rabbit souls."],
     [:enemy_scaling, "Scale enemies", "Scales shuffled enemies to the group they replace. Off keeps their own strength and souls."],
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."]
   ]
@@ -408,12 +408,19 @@ module Rando
     shuffle_group(pool - solo, "enemies group", opts, swaps, opts[:enemy_scaling])
   end
 
-  # White Rabbits pay their own souls and drops wherever they go, so whoever takes their spot pays its own too
+  # White Rabbits pay their own souls and drops wherever they go, and whatever takes a rabbit's spot pays that
+  # spot's rabbit souls and drops too, scaled or not
   def self.keep_rabbit_payout(swaps)
+    gold = {}
+    RandoData::ENEMIES.each { |row| gold[row[0]] = row[5] }
     swaps.each do |slot, swap|
-      next unless RABBIT_TROOPS.include?(slot) || RABBIT_TROOPS.include?(swap[0])
-      swap[5] = 1.0
-      swap[6] = true
+      if RABBIT_TROOPS.include?(swap[0])
+        swap[5] = 1.0
+        swap[6] = true
+      elsif RABBIT_TROOPS.include?(slot) && gold[slot] && gold[swap[0]].to_i > 0
+        swap[5] = gold[slot].to_f / gold[swap[0]]
+        swap[6] = nil
+      end
     end
   end
 
@@ -642,6 +649,7 @@ module Rando
   SHORE_MAP = 74
   INVITATION_USED_SWITCH = 55
 
+  # where a door paired with this end lands you, on the shore once the Invitation turned the beach into it
   def self.landing(partner)
     land = RandoData::DOORS[partner][2]
     return land unless land[0] == BEACH_MAP && $game_switches && $game_switches[INVITATION_USED_SWITCH]
@@ -695,11 +703,15 @@ module Rando
         ev = m == map_id && map.events[id]
         next unless ev
         ev.pages.each do |page|
-          page.list.each do |c|
-            p = c.parameters
-            next unless c.code == 201 && p[0] == 0 && p[1] == dest
-            c.parameters = [0, land[0], land[1], land[2], land[3], p[5]]
-          end
+          at = page.list.index { |c| c.code == 201 && c.parameters[0] == 0 && c.parameters[1] == dest }
+          next unless at
+          move = page.list[at]
+          move.parameters = [0, land[0], land[1], land[2], land[3], move.parameters[5]]
+          # the door set the weather of where it used to go, it sets the weather of where it goes now
+          next unless land[4]
+          page.list = page.list.reject { |c| c.code == 236 }
+          at = page.list.index(move)
+          page.list.insert(at + 1, RPG::EventCommand.new(236, move.indent, [land[4][0].to_sym, land[4][1], 0, false]))
         end
       end
     end

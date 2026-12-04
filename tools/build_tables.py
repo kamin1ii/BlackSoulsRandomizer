@@ -1,5 +1,6 @@
 # Builds game/rando_data.rb from an unpacked BLACK SOULS Data folder and data/locations.json
 import json
+import struct
 import re
 import sys
 from collections import Counter
@@ -481,17 +482,23 @@ for region, found in boss_groups.items():
     boss_power[region] = weakest[1:6]
 
 
-# landings that sit on a boss, the Bandersnatch waits on the doorstep of Alice's Library and you only stand
-# there after the fight, so coming in that way lands you in the plaza in front of it
-LANDING_OVERRIDES = {(107, 30, 26): [107, 30, 28, 8]}
+# landings past a boss land in front of it instead, the tile you reach the boss from in the normal game,
+# so the area behind the boss always comes after the fight
+BOSS_FRONTS = {
+    (117, 36, 1): [117, 1, 27, 6],     # the Kraken guards the Sea of Trash's way to Sabbath
+    (38, 15, 1): [38, 16, 68, 8],      # the Behemoth Ranch village boss, the way to the mine
+    (79, 1, 17): [79, 88, 17, 4],      # the Rotting Drake on Wilhelm Bridge
+    (30, 10, 1): [30, 10, 17, 8],      # the boss at the gate of Fort Ivern
+    (107, 30, 26): [107, 30, 28, 8],   # the Bandersnatch on the doorstep of Alice's Library
+}
 
 # two ends per link, an end is [region, [[map, event, map it leads to]], where you land when you come in through it]
 doors = []
 for a, b in SHUFFLED_LINKS:
     out_a, land_b = link_doors(a, b)
     out_b, land_a = link_doors(b, a)
-    land_a = LANDING_OVERRIDES.get(tuple(land_a[:3]), land_a)
-    land_b = LANDING_OVERRIDES.get(tuple(land_b[:3]), land_b)
+    land_a = BOSS_FRONTS.get(tuple(land_a[:3]), land_a)
+    land_b = BOSS_FRONTS.get(tuple(land_b[:3]), land_b)
     doors.append([region_index[sides(a)[0]], out_a, land_a])
     doors.append([region_index[sides(b)[0]], out_b, land_b])
 
@@ -516,7 +523,7 @@ def walk_moves():
 # otherwise the entrance shuffle could strand you, like the rabbit hole or the Bandersnatch's doorstep did
 moves = walk_moves()
 for e, end in enumerate(doors):
-    land_map, x, y, _ = end[2]
+    land_map, x, y = end[2][:3]
     for ev in (maps[land_map]["events"] or {}).values():
         page = ev["pages"][0]
         if (ev["x"], ev["y"]) == (x, y) and page["priority_type"] == 1 and not page["through"] and page["trigger"] != 1:
@@ -531,6 +538,159 @@ for e, end in enumerate(doors):
     for f, other in enumerate(doors):
         if other[0] == end[0] and not seen & {d[0] for d in other[1]}:
             raise SystemExit(f"end {e} lands where you cannot walk to the doors of end {f}")
+
+
+tilesets = load(DATA / "Tilesets.rvdata2")
+GATE_TROOPS = set(boss_ids) | FIXED_TROOPS | UNSHUFFLED | PRINCESS_TROOPS
+
+
+def cells(raw):
+    """An RGSS Table as its x, y, z sizes and its cells."""
+    _dim, xs, ys, zs, n = struct.unpack_from("<5i", raw, 0)
+    return xs, ys, zs, struct.unpack_from(f"<{n}h", raw, 20)
+
+
+def active_page(ev):
+    """The page an event shows before any switch is on, the last page with no condition."""
+    found = None
+    for page in ev["pages"]:
+        c0 = page["condition"]
+        if not (c0["switch1_valid"] or c0["switch2_valid"] or c0["variable_valid"] or c0["self_switch_valid"]
+                or c0["item_valid"] or c0["actor_valid"]):
+            found = page
+    return found
+
+
+class Walk:
+    """Tile by tile walking on one map, the same passage rules the game uses."""
+
+    def __init__(self, mid):
+        m = maps[mid]
+        self.xs, self.ys, _zs, self.cells = cells(m["data"].data)
+        self.flags = cells(tilesets[m["tileset_id"]]["flags"].data)[3]
+        self.walls = set()
+        self.jumps = {}
+        self.doors = {}
+        for ev in (m["events"] or {}).values():
+            page = active_page(ev)
+            if not page:
+                continue
+            spot = (ev["x"], ev["y"])
+            # a locked door is a gate like a boss, you only ever arrive on the side you unlock it from
+            if any(pg["condition"]["item_valid"] and pg["condition"]["item_id"] == 47 for pg in ev["pages"]):
+                self.walls.add(spot)
+                continue
+            cmds = page["list"]
+            if any(c["code"] == 301 and c["parameters"][0] == 0 and c["parameters"][1] in GATE_TROOPS for c in cmds):
+                self.walls.add(spot)
+                continue
+            move = next((c["parameters"] for c in cmds if c["code"] == 201 and c["parameters"][0] == 0), None)
+            if move and page["trigger"] in (1, 2):
+                self.jumps[spot] = (move[1], move[2], move[3])
+                self.doors[spot] = ev["id"]
+            elif page["priority_type"] == 1 and not page["through"]:
+                self.walls.add(spot)
+
+    def passage(self, x, y, bit):
+        for z in (2, 1, 0):
+            flag = self.flags[self.cells[x + y * self.xs + z * self.xs * self.ys]]
+            if flag & 0x10:
+                continue
+            return flag & bit == 0
+        return False
+
+    def steps(self, x, y):
+        for dx, dy, out, back in ((0, 1, 1, 8), (-1, 0, 2, 4), (1, 0, 4, 2), (0, -1, 8, 1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < self.xs and 0 <= ny < self.ys and (nx, ny) not in self.walls:
+                if self.passage(x, y, out) and self.passage(nx, ny, back):
+                    yield nx, ny
+
+
+walks = {}
+
+
+def walk_from(land, region):
+    """Every door event you reach on foot from a landing without going through a boss, inside its region."""
+    reached = set()
+    seen = set()
+    # arriving on a door tile does not set it off, only stepping onto it does
+    todo = [tuple(land[:3]) + (True,)]
+    while todo:
+        mid, x, y, arrived = todo.pop()
+        if (mid, x, y) in seen or mid not in maps or map_region.get(mid) != region:
+            continue
+        seen.add((mid, x, y))
+        w = walks.setdefault(mid, Walk(mid))
+        if (x, y) in w.jumps:
+            # landing on a door you can still step off and back onto it
+            reached.add((mid, w.doors[(x, y)]))
+            if not arrived:
+                todo.append(w.jumps[(x, y)] + (True,))
+                continue
+        for nx, ny in w.steps(x, y):
+            todo.append((mid, nx, ny, False))
+    return reached
+
+
+# the shuffle pairs a way out of an area (even ends) with another area's way in (odd ends), so every way in must
+# land where you can walk on to the area's door toward the Holy Forest without passing a boss, a locked door or a
+# one way passage, and every link must run from the parent area to its child
+for k, (a, b) in enumerate(SHUFFLED_LINKS):
+    if REGIONS[doors[2 * k + 1][0]][1] not in sides(a):
+        raise SystemExit(f"link {a} to {b} does not run from the parent area to its child")
+front_doors = {}
+for name, parent, rule in REGIONS:
+    # the rabbit hole only drops down and the shore after the Invitation is the beach itself, neither walks back
+    if not parent or rule in ("drop", "invitation"):
+        continue
+    front_doors[region_index[name]] = {(d[0], d[1]) for d in link_doors(name, parent)[0]}
+for e in range(1, len(doors), 2):
+    end = doors[e]
+    want = front_doors.get(end[0])
+    if want and not walk_from(end[2], end[0]) & want:
+        raise SystemExit(f"way in {e} to {REGIONS[end[0]][0]} lands past a boss or a locked door, {end[2]}")
+# the Skeleton Maze's beach end sits past the Singing Bone, a walk that does not see that sees no gate at all
+maze_beach = next(end for end in doors if end[2][0] == 73)
+if walk_from(maze_beach[2], maze_beach[0]) & front_doors[maze_beach[0]]:
+    raise SystemExit("the walk went past the Singing Bone")
+
+
+# the doors set the weather as they walk you in, rain in Graveyard Town and snow in the Garden of Snow,
+# a shuffled door sets the weather of where it really takes you, maps no door sets copy the map you walk in from
+def map_weather():
+    known = {}
+    plain = []
+    for mid in sorted(maps):
+        if mid == DEBUG_MAP:
+            continue
+        for ev in sorted((maps[mid]["events"] or {}).values(), key=lambda e: e["id"]):
+            for page in ev["pages"]:
+                if page["trigger"] not in (1, 2):
+                    continue
+                sets = [[str(c["parameters"][0]), c["parameters"][1]] for c in page["list"] if c["code"] == 236]
+                for c in page["list"]:
+                    q = c["parameters"]
+                    if c["code"] != 201 or q[0] != 0 or q[1] not in maps:
+                        continue
+                    if sets:
+                        known.setdefault(q[1], sets[-1])
+                    else:
+                        plain.append((mid, q[1]))
+    weather = dict(known)
+    changed = True
+    while changed:
+        changed = False
+        for src, dst in plain:
+            if src in weather and dst not in weather:
+                weather[dst] = weather[src]
+                changed = True
+    return weather
+
+
+weather = map_weather()
+for end in doors:
+    end[2] = end[2][:4] + [weather.get(end[2][0], ["none", 0])]
 
 
 def rb(v):
@@ -653,8 +813,8 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # MAP_REGIONS  map => the region it belongs to
 # REGION_POWER region => [hp, attack, defense, agility, souls] of its typical encounter group
 # BOSS_POWER   region => the same for the weakest boss its maps start
-# DOORS        two ends per shuffled area link, [region, [[map, event, map it leads to]], [map, x, y, direction] you land on]
-#              coming in through it, ends 0 and 1 are the first link, 2 and 3 the second and so on
+# DOORS        two ends per shuffled area link, [region, [[map, event, map it leads to]], [map, x, y, direction, weather] you
+#              land on coming in through it, ends 0 and 1 are the first link, 2 and 3 the second and so on
 # SHOP_GOODS   [kind 0 item 1 weapon 2 armor, item id, price a shop sets or 0 for its own price]
 # SYNTHESIS_GOODS [kind, item id] the crow behind Red Hood's House makes from Candy
 # DROPS        [enemy, drop slot, kind 0 item 1 weapon 2 armor, item id, always drops 1 or 0, boss 1 or 0,
