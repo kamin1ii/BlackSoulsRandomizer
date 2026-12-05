@@ -106,8 +106,8 @@ COMPANION_TROOPS = {71, 224, 223, 151, 228, 226, 221, 222, 197, 199, 227, 192, 2
 
 # final bosses and fights whose battle script drives the story
 FIXED_TROOPS = {161, 315, 236, 313, 257}
-# chests that bite stay chests that bite
-UNSHUFFLED = {64, 119}
+# the Mimic stays a Mimic, it only moves with the final bosses option
+UNSHUFFLED = {119}
 PRINCESS_TROOPS = {p["troop"] for p in PRINCESSES}
 EVENT_ENEMIES = {3, 7, 14, 23, 26, 27, 28, 49, 50, 55, 62, 203, 204, 205, 208, 291, 292, 293, 296, 308}
 # centaur groups that flip switches from their battle script
@@ -777,7 +777,7 @@ def synthesis_goods():
 
 synthesis = synthesis_goods()
 
-# final bosses and chests that bite can join the boss shuffle by option
+# final bosses and the Mimic can join the boss shuffle by option
 SPECIAL_TROOPS = sorted(FIXED_TROOPS | UNSHUFFLED)
 
 
@@ -805,7 +805,7 @@ HEADER = """# Do not edit by hand. tools/build_tables.py writes this file from t
 # PRINCESSES   one per demonic princess, her room map and event, her troop and the spot her room sends you back to
 # COMPANIONS   one per recruit encounter, see the COMPANIONS comment in tools/build_tables.py for each field
 # BOSSES and ENEMIES   [troop, hp, attack, defense, agility, gold, members you can see, members, first name]
-# SPECIAL_BOSSES  the same rows for final bosses and chests that bite, they only move with their option on
+# SPECIAL_BOSSES  the same rows for final bosses and the Mimic, they only move with their option on
 # PHASE_SWITCHES  troop => the switches its battle script turns on for its phases, reset before a moved fight
 # FAIRY_BOOKS  fairytale boss troop => the book item it drops
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays

@@ -5,7 +5,7 @@
 # PRINCESSES   one per demonic princess, her room map and event, her troop and the spot her room sends you back to
 # COMPANIONS   one per recruit encounter, see the COMPANIONS comment in tools/build_tables.py for each field
 # BOSSES and ENEMIES   [troop, hp, attack, defense, agility, gold, members you can see, members, first name]
-# SPECIAL_BOSSES  the same rows for final bosses and chests that bite, they only move with their option on
+# SPECIAL_BOSSES  the same rows for final bosses and the Mimic, they only move with their option on
 # PHASE_SWITCHES  troop => the switches its battle script turns on for its phases, reset before a moved fight
 # FAIRY_BOOKS  fairytale boss troop => the book item it drops
 # BATTLE_MUSIC troop => [music file, volume, pitch] its fight event plays
@@ -216,6 +216,7 @@ module RandoData
     [61,1380,60,20,47,460,2,2,"Toxic Butterfly"],
     [62,1000,82,20,30,400,1,1,"Ghoul"],
     [63,900,90,15,30,400,1,1,"Ghoul"],
+    [64,1900,90,20,30,800,2,2,"Ghoul"],
     [65,1690,160,30,55,700,2,2,"Ghoul"],
     [66,2000,82,20,30,800,2,2,"Ghoul"],
     [67,1590,160,30,55,700,2,2,"Ghoul"],
@@ -346,7 +347,6 @@ module RandoData
     [308,8000,170,160,180,3000,1,1,"T-Rex"],
   ]
   SPECIAL_BOSSES = [
-    [64,1900,90,20,30,800,2,2,"Ghoul"],
     [119,9999,255,30,150,4444,1,1,"Mimic"],
     [161,23000,270,100,150,60000,1,1,"Ash-clad Princess Cinderella"],
     [236,20000,666,666,666,0,1,1,"Mary Sue"],
@@ -605,6 +605,12 @@ module RandoData
     [30,0,0,10,0,0,[13]],
     [30,1,0,4,0,0,[13]],
     [30,2,0,9,0,0,[13]],
+    [31,0,0,14,0,0,[20]],
+    [31,1,0,5,0,0,[20]],
+    [31,2,0,49,0,0,[20]],
+    [32,0,0,14,0,0,[20]],
+    [32,1,0,5,0,0,[20]],
+    [32,2,0,49,0,0,[20]],
     [33,0,0,11,0,0,[20]],
     [33,1,0,31,0,0,[20]],
     [33,2,0,13,0,0,[20]],

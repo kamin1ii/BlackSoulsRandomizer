@@ -336,7 +336,7 @@ module Rando
       end
       fairy = pool.select { |b| RandoData::FAIRY_BOSSES.include?(b[0]) }
       shuffle_group(pool - fairy, "bosses", opts, swaps, opts[:scaling], true)
-      # final bosses and chests that bite join the fairytale bosses, a book could then end up behind a final arena,
+      # final bosses and the Mimic join the fairytale bosses, a book could then end up behind a final arena,
       # so every book stays with its home arena and whoever fights there pays it
       special = opts[:special] ? RandoData::SPECIAL_BOSSES.reject { |b| b[0] == CINDERELLA_TWIN_TROOP } : []
       shuffle_group(fairy + special, "fairy", opts, swaps, opts[:scaling], true)
