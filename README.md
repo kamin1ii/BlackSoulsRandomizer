@@ -8,7 +8,7 @@ Download BlackSouls_Randomizer.exe from [Releases](../../releases) and run it. P
 
 Controller support and window resizing are optional, tick them under Optional features in the installer.
 
-Start Game.exe in the new folder and open Randomizer Options on the title screen to set the seed and options. Every New Game rolls its world from those settings and writes a spoiler log to the Randomizer folder.
+Start Game.exe in the new folder and open Randomizer Options on the title screen to set the seed and options. Every New Game rolls its world from those settings and writes a spoiler log to the Randomizer folder. An option that only matters with another one on, like Scale shuffled areas under Shuffle area entrances, sits indented under it and is grayed out while that one is off.
 
 ![The Randomizer Options screen on the title screen](screenshots/options.png)
 
