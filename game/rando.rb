@@ -74,6 +74,11 @@ module Rando
   # the tortoise and hare knights are rivals met again and again, the fight with both stands for all of them
   KNIGHTS_TROOP = 189
   KNIGHTS_OTHER_TROOPS = [72, 73, 186, 187]
+  # their book is the flame where they stand in the garden, it lights once the chest in the next room is open
+  KNIGHTS_BOOK = 289
+  # the Mimic waits in four chests
+  MIMIC_TROOP = 119
+  GARDEN_FLAME_KEY = "81:9:"
   # the second Cinderella fight follows the first when the final bosses are shuffled
   CINDERELLA_TROOP = 161
   CINDERELLA_TWIN_TROOP = 315
@@ -84,6 +89,10 @@ module Rando
   BEAUTY_BOOK = 288
   # her arena and the two places the other choices pay out her book
   BEAUTY_BOOK_EVENTS = [[95, 102], [88, 92], [114, 35]]
+  # the Hyena of Hunger is the wolf of the Three Little Pigs, his book is the flame past his arena
+  HYENA_TROOP = 137
+  PIGS_BOOK = 274
+  PIGS_FLAME_EVENT = [38, 15]
   # the White Rabbit groups, Wonderland sets its own fight music for every fight there
   RABBIT_TROOPS = [89, 90, 91, 118]
   WONDERLAND_MUSIC = ["不思議の国の戦い", 100, 100]
@@ -199,11 +208,32 @@ module Rando
     out[:rings] = opts[:princess_rings] ? roll_rings(opts) : {}
     out[:gifts] = opts[:gifts] ? roll_gifts(opts) : nil
     place_witch_flame(out)
+    place_garden_flame(out)
     out
   end
 
   def self.witch_flame?(row)
     row[0][0].start_with?(WITCH_FLAME_KEY)
+  end
+
+  def self.garden_flame?(row)
+    row[0][0].start_with?(GARDEN_FLAME_KEY)
+  end
+
+  # the garden can be passed by fighting one knight, both or neither, so whoever took the garden pays its book at
+  # the flame rather than in a fight, and the tortoise and hare pair bring their own book wherever they went
+  def self.place_garden_flame(out)
+    swap = out[:swaps][KNIGHTS_TROOP]
+    return unless swap && swap[6]
+    swap[6] = nil
+    book = carried_book(swap[0], out[:opts])
+    out[:knights_carry] = book ? true : false
+    return unless book
+    RandoData::LOCATIONS.each do |l|
+      next unless garden_flame?(l)
+      l[0].each { |k| out[:place][k] = [0, book, 1] }
+      out[:spoiler] << [l[6], [0, book, 1]]
+    end
   end
 
   # the witch's house can pay its book without the fight, it pays the book of whoever moved in
@@ -219,9 +249,24 @@ module Rando
     end
   end
 
-  # Beauty pays her book in dialogue rather than as a drop, with books in chests it is a chest item instead
+  # Beauty pays her book in dialogue and the wolf's book is a flame past his arena, rather than drops
+  # with books in chests those two are chest items instead
   def self.carried_book(troop, opts)
-    RandoData::FAIRY_BOOKS[troop] || (troop == BEAUTY_TROOP && !opts[:books] ? BEAUTY_BOOK : nil)
+    return RandoData::FAIRY_BOOKS[troop] if RandoData::FAIRY_BOOKS[troop]
+    # the garden flame is never a chest spot, so the pair keep their book with books in chests too
+    return KNIGHTS_BOOK if troop == KNIGHTS_TROOP
+    return nil if opts[:books]
+    return BEAUTY_BOOK if troop == BEAUTY_TROOP
+    return PIGS_BOOK if troop == HYENA_TROOP
+    nil
+  end
+
+  # the wolf fights somewhere else and brings the Three Little Pigs book, so the flame in his village goes out
+  def self.wolf_away?
+    r = data
+    swap = r && r[:swaps][HYENA_TROOP]
+    return false unless swap && swap[6] && swap[0] != HYENA_TROOP
+    !r[:opts][:books]
   end
 
   def self.beauty_away?
@@ -340,6 +385,7 @@ module Rando
       # so every book stays with its home arena and whoever fights there pays it
       special = opts[:special] ? RandoData::SPECIAL_BOSSES.reject { |b| b[0] == CINDERELLA_TWIN_TROOP } : []
       shuffle_group(fairy + special, "fairy", opts, swaps, opts[:scaling], true)
+      one_knight_arena(fairy + special, swaps, opts)
       # otherwise a fairytale boss brings its own book, everything else pays out what its fight paid out
       fairy.each { |b| swaps[b[0]] << true if swaps[b[0]] } if special.empty?
       if swaps[HANSEL_TROOP]
@@ -399,6 +445,21 @@ module Rando
       next if slot[0] == placed[i][0]
       swaps[slot[0]] = scale(slot, placed[i], scaled)
     end
+  end
+
+  # whoever takes the witch's house also ambushes you twice in the forest and the Mimic waits in four chests,
+  # the tortoise and hare pair are met once only, so they trade places with whoever took a single arena
+  def self.one_knight_arena(pool, swaps, opts)
+    crowded = [HANSEL_TROOP, MIMIC_TROOP]
+    from = crowded.find { |t| swaps[t] && swaps[t][0] == KNIGHTS_TROOP }
+    return unless from
+    to = pool.map { |b| b[0] }.find do |t|
+      who = swaps[t] && swaps[t][0]
+      who && !crowded.include?(t) && t != KNIGHTS_TROOP && who != from
+    end
+    return unless to
+    swaps[from] = scale(boss_row(from), boss_row(swaps[to][0]), opts[:scaling])
+    swaps[to] = scale(boss_row(to), boss_row(KNIGHTS_TROOP), opts[:scaling])
   end
 
   # regular enemies keep their shape, a lone enemy only trades with a lone enemy and a group with a group
@@ -724,7 +785,7 @@ module Rando
   # rows left out here keep their normal item in their normal place
   def self.loot_rows(opts)
     RandoData::LOCATIONS.reject do |l|
-      witch_flame?(l) || (!opts[:books] && l[5] & FLAG_BOOK != 0) || (!opts[:covenants] && l[5] & FLAG_COVENANT != 0) ||
+      witch_flame?(l) || garden_flame?(l) || (!opts[:books] && l[5] & FLAG_BOOK != 0) || (!opts[:covenants] && l[5] & FLAG_COVENANT != 0) ||
         (!opts[:quest_items] && l[5] & FLAG_QUEST_ITEM != 0)
     end
   end
@@ -983,6 +1044,7 @@ module Rando
     patch_library(map, map_id)
     rewrite_doors(map, map_id, r[:doors]) if r[:doors]
     rewrite_gifts(map, r[:gifts]) if r[:gifts] && map_id == GIFT_EVENT[0]
+    map.events.delete(PIGS_FLAME_EVENT[1]) if map_id == PIGS_FLAME_EVENT[0] && wolf_away?
     rooms = r[:rooms]
     RandoData::PRINCESSES.each_with_index do |room, i|
       next unless room[:map] == map_id && rooms[i] != i
@@ -1562,6 +1624,12 @@ class Game_Troop
     scale = $game_temp && $game_temp.rando_scale
     if !slot && scale && scale[6] && scale[0] == Rando::BEAUTY_TROOP && Rando.beauty_away?
       return rando_make_drop_items + [$data_items[Rando::BEAUTY_BOOK]]
+    end
+    if !slot && scale && scale[6] && scale[0] == Rando::HYENA_TROOP && Rando.wolf_away?
+      return rando_make_drop_items + [$data_items[Rando::PIGS_BOOK]]
+    end
+    if !slot && scale && scale[6] && scale[0] == Rando::KNIGHTS_TROOP && Rando.data && Rando.data[:knights_carry]
+      return rando_make_drop_items + [$data_items[Rando::KNIGHTS_BOOK]]
     end
     return rando_make_drop_items unless slot
     Rando.slot_drops(slot, members[0] ? members[0].drop_item_rate : 1)

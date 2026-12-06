@@ -117,6 +117,10 @@ SHARED_ITEMS = {1, 3, 4, 25, 47, 49, 52}
 BOOK_IDS = set(range(273, 305))
 HANSEL_TROOP = 136
 BEAUTY_TROOP = 150
+# the Hyena of Hunger is the wolf of the Three Little Pigs, the book is the flame past his arena
+HYENA_TROOP = 137
+# the tortoise and hare pair, their book is the flame in the garden where they stand
+KNIGHTS_TROOP = 189
 # the favor rings of the princesses, Baphomet and Cinderella
 COVENANT_RINGS = {105, 106, 107, 108, 113, 128}
 # quest items handed out in several spots
@@ -266,7 +270,8 @@ boss_ids = [t for t in boss_ids if t not in COMPANION_TROOPS]
 fairy_bosses = sorted(t for t in boss_ids if books_dropped(t) and not books_dropped(t) & set(shared_books))
 # the witch's house flame hands out the book of whoever moved in, so skipping that fight loses nothing
 # every way to the Beauty and Beast book goes through her fight, so a book moved there is safe
-fairy_bosses = sorted(set(fairy_bosses) | {HANSEL_TROOP, BEAUTY_TROOP})
+# the wolf and the tortoise and hare pair carry their flame books the same way
+fairy_bosses = sorted(set(fairy_bosses) | {HANSEL_TROOP, BEAUTY_TROOP, HYENA_TROOP, KNIGHTS_TROOP})
 fairy_books = {t: sorted(books_dropped(t))[0] for t in fairy_bosses if books_dropped(t)}
 
 # boss rewards only trade with boss rewards so regular enemies cannot be farmed for them
