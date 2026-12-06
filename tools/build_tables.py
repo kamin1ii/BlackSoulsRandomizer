@@ -110,8 +110,6 @@ FIXED_TROOPS = {161, 315, 236, 313, 257}
 UNSHUFFLED = {119}
 PRINCESS_TROOPS = {p["troop"] for p in PRINCESSES}
 EVENT_ENEMIES = {3, 7, 14, 23, 26, 27, 28, 49, 50, 55, 62, 203, 204, 205, 208, 291, 292, 293, 296, 308}
-# centaur groups that flip switches from their battle script
-SKIP_ENEMIES = {47, 48}
 # consumables with many sources, the two key items are placed by logic
 SHARED_ITEMS = {1, 3, 4, 25, 47, 49, 52}
 BOOK_IDS = set(range(273, 305))
@@ -200,11 +198,10 @@ def side_effects(tid):
     return False
 
 
-enemy_ids = sorted(t for t in (encounter_troops | EVENT_ENEMIES) - SKIP_ENEMIES - FIXED_TROOPS - PRINCESS_TROOPS
+enemy_ids = sorted(t for t in (encounter_troops | EVENT_ENEMIES) - FIXED_TROOPS - PRINCESS_TROOPS
                    - UNSHUFFLED - {73}
                    if troop_stats(t) and not side_effects(t))
-boss_ids = sorted(t for t in event_troops - set(enemy_ids) - FIXED_TROOPS - PRINCESS_TROOPS - UNSHUFFLED
-                  - SKIP_ENEMIES if troop_stats(t))
+boss_ids = sorted(t for t in event_troops - set(enemy_ids) - FIXED_TROOPS - PRINCESS_TROOPS - UNSHUFFLED if troop_stats(t))
 PROLOGUE_TROOPS = sorted({e["troop_id"] for e in maps[99]["encounter_list"]} | {3, 134})
 
 def troop_enemy_ids(tid):
