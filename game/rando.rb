@@ -127,11 +127,20 @@ module Rando
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."],
     [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
     [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
-    [:scaling, "Scale bosses", "Scales a shuffled boss to the fight it replaces."],
+    [:scaling, "Scale bosses", "Scales a shuffled boss, princess or companion fight to the fight it replaces."],
     [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits and whatever takes their spots pay rabbit souls."],
     [:enemy_scaling, "Scale enemies", "Scales shuffled enemies to the group they replace. Off keeps their own strength and souls."],
     [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."]
   ]
+  # an option only does something while one of these is on, the options screen grays it out otherwise
+  # the help box under the options, in lines and characters per line
+  HELP_LINES = 3
+  HELP_WIDTH = 54
+  OPTION_PARENTS = {
+    :books => [:loot], :covenants => [:loot], :quest_items => [:loot, :drops], :dlc_safe => [:loot, :drops],
+    :area_scaling => [:entrances], :special => [:bosses], :scaling => [:bosses, :princesses, :companions],
+    :enemy_scaling => [:enemies], :prologue => [:bosses, :enemies]
+  }
   DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :area_scaling => true, :princess_rings => false, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
@@ -172,6 +181,31 @@ module Rando
     rand(100000000)
   end
 
+  def self.option_live?(key, opts)
+    return true if key == :enabled
+    return false unless opts[:enabled]
+    parents = OPTION_PARENTS[key]
+    return true unless parents
+    parents.any? { |p| opts[p] }
+  end
+
+  # the names of the options that would turn this one on, for the help line
+  def self.option_needs(key, opts)
+    parents = opts[:enabled] ? OPTION_PARENTS[key] : [:enabled]
+    names = parents.map { |p| OPTIONS.find { |o| o[0] == p }[1] }
+    return names[0] if names.size == 1
+    names[0..-2].join(", ") + " or " + names[-1]
+  end
+
+  # a grayed out option counts as off, so the world and its spoiler only carry what applies
+  def self.live_options(opts)
+    out = opts.dup
+    OPTIONS.each do |o|
+      out[o[0]] = false if out[o[0]] && !option_live?(o[0], opts)
+    end
+    out
+  end
+
   def self.wrap(text, width)
     lines = [""]
     text.split(" ").each do |word|
@@ -193,6 +227,7 @@ module Rando
   # rolling
 
   def self.roll(opts)
+    opts = live_options(opts)
     out = { :version => VERSION, :seed => opts[:seed], :opts => opts.dup, :place => {}, :spoiler => [], :deadlines_repaired => true }
     # saves rolled before this keep paying her book at her own arena
     out[:beauty_carries] = !opts[:books] && !(opts[:special] && opts[:bosses])
@@ -1769,27 +1804,36 @@ class Window_RandoOptions < Window_Command
   def make_command_list
     add_command("Seed", :seed)
     add_command("New random seed", :reroll)
-    Rando::OPTIONS.each { |o| add_command(o[1], :option, true, o[0]) }
+    Rando::OPTIONS.each do |o|
+      add_command(o[1], :option, Rando.option_live?(o[0], Rando.settings), o[0])
+    end
     add_command("Done", :done)
   end
 
+  # an option that hangs off another sits indented under it and grays out while it does nothing
   def draw_item(index)
-    change_color(normal_color)
+    live = command_enabled?(index)
+    change_color(normal_color, live)
     rect = item_rect_for_text(index)
+    key = @list[index][:ext]
+    if @list[index][:symbol] == :option && Rando::OPTION_PARENTS[key]
+      rect.x += 20
+      rect.width -= 20
+    end
     draw_text(rect, command_name(index))
     case @list[index][:symbol]
     when :seed
       draw_text(rect, Rando.seed_text(Rando.settings[:seed]), 2)
     when :option
-      on = Rando.settings[@list[index][:ext]]
-      change_color(on ? power_up_color : power_down_color)
+      on = Rando.settings[key]
+      change_color(on ? power_up_color : power_down_color, live)
       draw_text(rect, on ? "ON" : "OFF", 2)
     end
   end
 
   # every row fits above the help box, the list scrolls when there are more
   def window_height
-    [fitting_height(item_max), Graphics.height - 24 - fitting_height(2)].min
+    [fitting_height(item_max), Graphics.height - 24 - fitting_height(Rando::HELP_LINES)].min
   end
 
   # the argument is true only on the first frame of a press, holding must not flip it back and forth
@@ -1802,7 +1846,12 @@ class Window_RandoOptions < Window_Command
   end
 
   def toggle_current
-    call_handler(:option) if current_symbol == :option
+    return unless current_symbol == :option
+    if current_item_enabled?
+      call_handler(:option)
+    else
+      Sound.play_buzzer
+    end
   end
 
   def description
@@ -1810,7 +1859,9 @@ class Window_RandoOptions < Window_Command
     when :seed then "The same seed and options always make the same world. Press confirm to edit."
     when :reroll then "Picks a new seed."
     when :done then "Saves these settings. They apply to your next New Game. Saves keep their own world."
-    else Rando::OPTIONS.find { |o| o[0] == current_ext }[2]
+    else
+      text = Rando::OPTIONS.find { |o| o[0] == current_ext }[2]
+      current_item_enabled? ? text : "Needs " + Rando.option_needs(current_ext, Rando.settings) + " on. " + text
     end
   end
 end
@@ -1906,7 +1957,7 @@ class Scene_RandoSetup < Scene_Base
     @list.set_handler(:option, method(:toggle))
     @list.set_handler(:done, method(:finish))
     @list.set_handler(:cancel, method(:finish))
-    @help = Window_Help.new(2)
+    @help = Window_Help.new(Rando::HELP_LINES)
     @help.y = Graphics.height - @help.height
     @seed = Window_RandoSeed.new
     @editing = false
@@ -1922,7 +1973,7 @@ class Scene_RandoSetup < Scene_Base
     if @editing
       update_seed
     else
-      @help.set_text(Rando.wrap(@list.description, 54))
+      @help.set_text(Rando.wrap(@list.description, Rando::HELP_WIDTH))
     end
   end
 
@@ -1930,7 +1981,7 @@ class Scene_RandoSetup < Scene_Base
     @editing = true
     @seed.start(Rando.settings[:seed])
     @list.deactivate
-    @help.set_text(Rando.wrap("Confirm to keep the new seed, cancel to go back.", 54))
+    @help.set_text(Rando.wrap("Confirm to keep the new seed, cancel to go back.", Rando::HELP_WIDTH))
   end
 
   def update_seed
