@@ -36,7 +36,8 @@ REGIONS = [
     # the rabbit hole only drops you into Wonderland, nothing in Wonderland leads back up
     ("Wonderland", "Rabbit Hole", "drop"),
     ("Alice's Library", "Wonderland", None),
-    ("Graveyard Town Elixir", "Holy Forest", None),
+    # the road south from the Holy Forest passes Rops' Smithy on its way down to Graveyard Town
+    ("Graveyard Town Elixir", "Rops' Smithy", None),
     ("Elixir Locked House", "Graveyard Town Elixir", None),
     ("Skeleton Maze", "Graveyard Town Elixir", None),
     ("Abandoned Beach", "Skeleton Maze", None),
@@ -52,9 +53,12 @@ REGIONS = [
     ("Kun-Yan", "Tainted Bog", None),
     ("Atlantica Shore", "Abandoned Beach", "invitation"),
     ("Rabbit Hole", "Garden of Snow", None),
+    # the passage below the Holy Forest with the basement, the smith Lops and his bonfire, it is listed last so
+    # the other areas keep their numbers in older saves
+    ("Rops' Smithy", "Holy Forest", None),
 ]
 # maps that are their own region inside an area, their pickups follow them
-MAP_REGION_OVERRIDES = {74: "Atlantica Shore", 56: "Rabbit Hole"}
+MAP_REGION_OVERRIDES = {74: "Atlantica Shore", 56: "Rabbit Hole", 14: "Rops' Smithy", 114: "Rops' Smithy"}
 PRINCESS_REGIONS = ["Tainted Bog", "Atlantica", "Gothel's Tower", "Garden of Snow"]
 
 PRINCESSES = [
@@ -322,12 +326,15 @@ for loc in locations:
     flags |= (4 if src_map in PROLOGUE_MAPS else 0) | (8 if is_book else 0)
     flags |= 16 if kind == 2 and loc["id"] in COVENANT_RINGS else 0
     flags |= 32 if quest_item else 0
-    rows.append([[key] + loc.get("alt_keys", []), region_index[MAP_REGION_OVERRIDES.get(src_map, loc["area"])], kind, loc["id"], loc["amount"], flags,
-                 loc["name"].replace("Fort Ivern - Prologue", "Prologue -")])
+    area = MAP_REGION_OVERRIDES.get(src_map, loc["area"])
+    # a pickup in a map of its own area is named after that area
+    name = loc["name"].replace("Fort Ivern - Prologue", "Prologue -").replace(loc["area"] + " - ", area + " - ", 1)
+    rows.append([[key] + loc.get("alt_keys", []), region_index[area], kind, loc["id"], loc["amount"], flags, name])
 
 # the maps of each region, the same table the Archipelago world uses
 REGION_MAPS = {
-    "Holy Forest": [10, 11, 13, 14, 15, 114],
+    "Holy Forest": [10, 11, 13, 15],
+    "Rops' Smithy": [14, 114],
     "Watched River": [85, 86],
     "Red Hood's House": [1, 3, 5, 89],
     "Forest of the Abandoned": [18, 19, 20, 16, 21, 22],
@@ -407,13 +414,15 @@ for d in drops:
 # the Behemoth route checkpoint and the Tainted Bog gate stay as they are
 # a side can list two regions that are one place, the beach before and after the Invitation
 SHUFFLED_LINKS = [
-    ("Holy Forest", "Forest of the Abandoned"), ("Holy Forest", "Behemoth Ranch"), ("Holy Forest", "Graveyard Town Elixir"),
+    ("Holy Forest", "Forest of the Abandoned"), ("Holy Forest", "Behemoth Ranch"), ("Rops' Smithy", "Graveyard Town Elixir"),
     ("Forest of the Abandoned", "Dust Sea"), ("Dust Sea", "Forest of Sabbath"), ("Sewers", "Rotten Burg"),
     ("Rotten Burg", "Fort Ivern"), ("Rotten Burg", "Old Rotten Burg"), ("Behemoth Ranch", "Helsa Desert"),
     ("Behemoth Ranch", "Jacob's Disused Mine"), ("Helsa Desert", "Garden of Snow"), ("Garden of Snow", "Rabbit Hole"),
     ("Wonderland", "Alice's Library"), ("Graveyard Town Elixir", "Skeleton Maze"),
     ("Graveyard Town Elixir", "Wilhelm Bridge"), ("Skeleton Maze", ("Abandoned Beach", "Atlantica Shore")),
     ("Wilhelm Bridge", "Secret Garden"), ("Atlantica Shore", "Atlantica"), ("Atlantica", "Hotel Poseidon"),
+    # last so the links before it keep their numbers, it only moves with its own option
+    ("Holy Forest", "Rops' Smithy"),
 ]
 
 

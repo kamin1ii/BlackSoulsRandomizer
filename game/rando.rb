@@ -122,6 +122,7 @@ module Rando
     [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
     [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random."],
     [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas, the way into Atlantica too. Locked doors and story paths stay."],
+    [:smithy, "Shuffle Rops' Smithy", "The Holy Forest's way down to Lops the smith leads somewhere else, so he can be anywhere."],
     [:area_scaling, "Scale shuffled areas", "Areas get harder the farther they are from the Holy Forest, like in the normal game."],
     [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
     [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."],
@@ -138,10 +139,10 @@ module Rando
   HELP_WIDTH = 54
   OPTION_PARENTS = {
     :books => [:loot], :covenants => [:loot], :quest_items => [:loot, :drops], :dlc_safe => [:loot, :drops],
-    :area_scaling => [:entrances], :special => [:bosses], :scaling => [:bosses, :princesses, :companions],
+    :smithy => [:entrances], :area_scaling => [:entrances], :special => [:bosses], :scaling => [:bosses, :princesses, :companions],
     :enemy_scaling => [:enemies], :prologue => [:bosses, :enemies]
   }
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :area_scaling => true, :princess_rings => false, :bosses => true,
+  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :smithy => false, :area_scaling => true, :princess_rings => false, :bosses => true,
                :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
@@ -669,32 +670,46 @@ module Rando
   # every area link leads somewhere else, all areas stay reachable and the Invitation always has a place
   def self.roll_doors(opts)
     rng = RandoRng.new(opts[:seed], "doors")
+    fixed = fixed_links(opts)
     200.times do
-      pairs = try_doors(rng)
+      pairs = try_doors(rng, fixed)
       return pairs if pairs && doors_beatable?(pairs, opts)
     end
     nil
   end
 
+  # shuffled links that keep their normal pairing, the Holy Forest's way down to Rops' Smithy unless its option is on
+  def self.fixed_links(opts)
+    return [] if opts[:smithy]
+    (0...RandoData::DOORS.size / 2).select { |k| RandoData::REGIONS[RandoData::DOORS[2 * k + 1][0]][0] == SMITHY_AREA }
+  end
+
   # the regions the fixed links join into one group
-  def self.door_groups
+  def self.door_groups(fixed = [])
     group = (0...RandoData::REGIONS.size).to_a
     find = lambda do |i|
       i = group[i] while group[i] != i
       i
     end
-    region_edges({}).each { |a, b, _| group[find.call(a)] = find.call(b) }
+    edges = region_edges({}) + fixed.map { |k| [RandoData::DOORS[2 * k][0], RandoData::DOORS[2 * k + 1][0], nil] }
+    edges.each { |a, b, _| group[find.call(a)] = find.call(b) }
     (0...group.size).map { |i| find.call(i) }
   end
 
   # the even ends are the ways out of an area toward the next one and the odd ends the ways in, a way out always
   # leads to another area's way in, so walking forward you arrive where the normal game has you arrive and the far
   # side of an area, past its bosses and locked doors, is only ever reached by walking through it
-  def self.try_doors(rng)
-    group = door_groups
+  def self.try_doors(rng, fixed = [])
+    group = door_groups(fixed)
     outs = Hash.new { |h, k| h[k] = [] }
     ins = Hash.new { |h, k| h[k] = [] }
+    pairs = {}
+    fixed.each do |k|
+      pairs[2 * k] = 2 * k + 1
+      pairs[2 * k + 1] = 2 * k
+    end
     (0...RandoData::DOORS.size).each do |e|
+      next if pairs[e]
       if e.even?
         outs[group[RandoData::DOORS[e][0]]] << e
       else
@@ -705,7 +720,6 @@ module Rando
     open = outs[start].dup
     spare = ins[start].dup
     waiting = (outs.keys + ins.keys).uniq - [start]
-    pairs = {}
     until waiting.empty?
       # a group with no way out must not take the last open way out while other groups still wait
       choices = waiting.select { |g| !ins[g].empty? && (open.size > 1 || !outs[g].empty? || waiting.size == 1) }
@@ -742,6 +756,7 @@ module Rando
 
   # the beach turns into the shore once the Invitation is used, the game's own way back does the same
   BEACH_MAP = 71
+  SMITHY_AREA = "Rops' Smithy"
   SHORE_MAP = 74
   INVITATION_USED_SWITCH = 55
 

@@ -121,19 +121,20 @@
     "Old Rotten Burg": "Old Burg", "Watched River": "River", "Red Hood's House": "Red Hood", "Behemoth Ranch": "Ranch",
     "Jacob's Disused Mine": "Mine", "Gothel's Tower": "Gothel", "Helsa Desert": "Desert", "Garden of Snow": "Snow Garden",
     "Alice's Library": "Library", "Graveyard Town Elixir": "Elixir", "Skeleton Maze": "Maze", "Abandoned Beach": "Beach",
-    "Atlantica Shore": "Shore", "Hotel Poseidon": "Hotel", "Wilhelm Bridge": "Wilhelm", "Tainted Bog": "Bog", "Kun-Yan": "Ending D"
+    "Atlantica Shore": "Shore", "Hotel Poseidon": "Hotel", "Wilhelm Bridge": "Wilhelm", "Tainted Bog": "Bog", "Kun-Yan": "Ending D",
+    "Rops' Smithy": "Smithy"
   };
   var AREA_COLOR = { "Holy Forest": "#ffffff", "Watched River": "#ff8fc4", "Red Hood's House": "#ff8fc4" };
   ["Lost Empire", "Fort Ivern", "Old Rotten Burg", "Rotten Burg", "Sewers", "Forest of Sabbath", "Forest of the Abandoned", "Dust Sea"]
     .forEach(function (n) { AREA_COLOR[n] = "#ff6b6b"; });
   ["Gothel's Tower", "Jacob's Disused Mine", "Behemoth Ranch", "Helsa Desert", "Garden of Snow", "Rabbit Hole", "Wonderland", "Alice's Library"]
     .forEach(function (n) { AREA_COLOR[n] = "#82a8ff"; });
-  ["Secret Garden", "Wilhelm Bridge", "Graveyard Town Elixir", "Skeleton Maze", "Atlantica", "Hotel Poseidon", "Tainted Bog", "Kun-Yan",
+  ["Rops' Smithy", "Secret Garden", "Wilhelm Bridge", "Graveyard Town Elixir", "Skeleton Maze", "Atlantica", "Hotel Poseidon", "Tainted Bog", "Kun-Yan",
    "Abandoned Beach", "Atlantica Shore"].forEach(function (n) { AREA_COLOR[n] = "#6fdc7f"; });
   var MERGED = { "Valley Checkpoint": "Jacob's Disused Mine", "Rotten Burg Locked Rooms": "Rotten Burg", "Elixir Locked House": "Graveyard Town Elixir",
                  "Atlantica Locked House": "Atlantica", "Hotel Poseidon Locked Room": "Hotel Poseidon" };
   var GATE = { invitation: "Invitation", princesses: "4 princesses", ivern: "Fort Ivern", drop: "drop" };
-  var SIDE = { "Forest of the Abandoned": "N", "Behemoth Ranch": "E", "Graveyard Town Elixir": "S" };
+  var SIDE = { "Forest of the Abandoned": "N", "Behemoth Ranch": "E", "Rops' Smithy": "S" };
 
   function drawAreaMap(svg, map) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);

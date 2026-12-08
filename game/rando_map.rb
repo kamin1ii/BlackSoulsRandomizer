@@ -25,7 +25,7 @@ module RandoMap
    "Dust Sea"].each { |n| COLOR[n] = NORTH }
   ["Gothel's Tower", "Jacob's Disused Mine", "Behemoth Ranch", "Helsa Desert", "Garden of Snow", "Rabbit Hole", "Wonderland",
    "Alice's Library"].each { |n| COLOR[n] = EAST }
-  ["Secret Garden", "Wilhelm Bridge", "Graveyard Town Elixir", "Skeleton Maze", "Atlantica", "Hotel Poseidon", "Tainted Bog",
+  ["Rops' Smithy", "Secret Garden", "Wilhelm Bridge", "Graveyard Town Elixir", "Skeleton Maze", "Atlantica", "Hotel Poseidon", "Tainted Bog",
    "Kun-Yan", "Abandoned Beach", "Atlantica Shore"].each { |n| COLOR[n] = SOUTH }
   # small rooms drawn as part of the area around them
   MERGED = {
@@ -35,7 +35,7 @@ module RandoMap
   }
   RULE = { "invitation" => "Invitation", "princesses" => "all 4 princesses", "ivern" => "after Fort Ivern", "drop" => "drop" }
   # which way each Holy Forest exit points, by the area it normally leads to
-  HEADING = { "Forest of the Abandoned" => :n, "Behemoth Ranch" => :e, "Graveyard Town Elixir" => :s }
+  HEADING = { "Forest of the Abandoned" => :n, "Behemoth Ranch" => :e, "Rops' Smithy" => :s }
 
   def self.write(r)
     unless r && r[:doors]
