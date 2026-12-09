@@ -1741,8 +1741,13 @@ module Rando
     return nil unless r && text =~ DOROTHY_PREY_LINE
     return nil if DOROTHY_PREY.all? { |t| !r[:swaps][t] || r[:swaps][t][0] == t }
     names = DOROTHY_PREY.map { |t| prey_name(r[:swaps][t] ? r[:swaps][t][0] : t) }
-    # a name never breaks across lines and every piece carries the colour in case the message runs onto a second page
-    words = [names[0] + ",", names[1], "and", names[2]].map { |w| "\\c[2]#{w}\\c[0]" }
+    # a name never breaks across lines, a group too long for one line breaks only after one of its ampersands,
+    # and every piece carries the colour in case the message runs onto a second page
+    words = []
+    [names[0] + ",", names[1], "and", names[2]].each do |w|
+      pieces = w.size > MESSAGE_WIDTH - 1 ? w.split(/(?<= &) /) : [w]
+      pieces.each { |piece| words << "\\c[2]#{piece}\\c[0]" }
+    end
     words[-1] += "." + text[/\.([^.]*)\z/, 1].to_s
     lines = [""]
     words.each do |w|
