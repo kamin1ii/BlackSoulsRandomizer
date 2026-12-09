@@ -221,9 +221,9 @@ module RandoPad
     @ghost = {}
   end
 
-  def self.stick_axis(name, active, value)
+  def self.stick_axis(name, value)
     limit = @stick[name] ? STICK_OFF : STICK_ON
-    @stick[name] = active && value >= limit
+    @stick[name] = value >= limit
   end
 
   def self.apply(connected, buttons, rt, lx, ly, keys = {})
@@ -231,10 +231,10 @@ module RandoPad
     if connected
       ACTIONS.each { |bit, key| down[key] = true if buttons & bit != 0 }
       down[:CTRL] = true if rt >= TRIGGER_ON
-      down[:UP] = true if stick_axis(:up, true, ly) || buttons & DPAD_UP != 0
-      down[:DOWN] = true if stick_axis(:down, true, -ly) || buttons & DPAD_DOWN != 0
-      down[:LEFT] = true if stick_axis(:left, true, -lx) || buttons & DPAD_LEFT != 0
-      down[:RIGHT] = true if stick_axis(:right, true, lx) || buttons & DPAD_RIGHT != 0
+      down[:UP] = true if stick_axis(:up, ly) || buttons & DPAD_UP != 0
+      down[:DOWN] = true if stick_axis(:down, -ly) || buttons & DPAD_DOWN != 0
+      down[:LEFT] = true if stick_axis(:left, -lx) || buttons & DPAD_LEFT != 0
+      down[:RIGHT] = true if stick_axis(:right, lx) || buttons & DPAD_RIGHT != 0
       engine_map.each do |bit, key|
         @ghost[key] = GHOST_FRAMES if buttons & bit != 0
       end
