@@ -76,9 +76,9 @@ module Rando
   KNIGHTS_OTHER_TROOPS = [72, 73, 186, 187]
   # their book is the flame where they stand in the garden, it lights once the chest in the next room is open
   KNIGHTS_BOOK = 289
+  GARDEN_FLAME_KEY = "81:9:"
   # the Mimic waits in four chests
   MIMIC_TROOP = 119
-  GARDEN_FLAME_KEY = "81:9:"
   # the second Cinderella fight follows the first when the final bosses are shuffled
   CINDERELLA_TROOP = 161
   CINDERELLA_TWIN_TROOP = 315
@@ -109,41 +109,40 @@ module Rando
   FLAG_COVENANT = 16
   FLAG_QUEST_ITEM = 32
 
-  # items first, then the world, then the fights
+  # [key, name, help, on by default], items first, then the world, then the fights
   OPTIONS = [
-    [:enabled, "Randomizer", "Turn this off to play the normal game."],
-    [:loot, "Shuffle loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it."],
-    [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests."],
-    [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests."],
-    [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss."],
-    [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there."],
-    [:gifts, "Shuffle starting gifts", "Alice offers four random items in place of the Master Key, Life Ring, Candy and Divine Blessing."],
-    [:drops, "Shuffle drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses."],
-    [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are."],
-    [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random."],
-    [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas, the way into Atlantica too. Locked doors and story paths stay."],
-    [:smithy, "Shuffle Rops' Smithy", "The Holy Forest's way down to Lops the smith leads somewhere else, so he can be anywhere."],
-    [:area_scaling, "Scale shuffled areas", "Areas get harder the farther they are from the Holy Forest, like in the normal game."],
-    [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant."],
-    [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot."],
-    [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put."],
-    [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off."],
-    [:scaling, "Scale bosses", "Scales a shuffled boss, princess or companion fight to the fight it replaces."],
-    [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits and whatever takes their spots pay rabbit souls."],
-    [:enemy_scaling, "Scale enemies", "Scales shuffled enemies to the group they replace. Off keeps their own strength and souls."],
-    [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above."]
+    [:enabled, "Randomizer", "Turn this off to play the normal game.", true],
+    [:loot, "Shuffle loot", "Shuffles chests and pickups. The Invitation is always placed where you can reach it.", true],
+    [:books, "Fairytale books in chests", "Off means books only come from fairytale bosses and story events. On also hides some in chests.", false],
+    [:covenants, "Covenant rings in chests", "Off means a Favor ring only comes from its covenant. On can hide two of them in chests.", false],
+    [:quest_items, "Quest items in chests", "Shuffles items an event asks for, like Jeanne's Ashes. Never onto a spot you can miss.", true],
+    [:dlc_safe, "Key items outside DLC areas", "Quest items and the Invitation stay out of the DLC areas unless they start there.", true],
+    [:gifts, "Shuffle starting gifts", "Alice offers four random items in place of the Master Key, Life Ring, Candy and Divine Blessing.", true],
+    [:drops, "Shuffle drops", "Shuffles what enemies drop, boss gear included. Fairytale books stay with their bosses.", true],
+    [:shops, "Shuffle shops", "Shuffles what shops and the Candy crow sell. The Master Key and Candy stay where they are.", false],
+    [:princess_rings, "Shuffle princess rings", "Each princess covenant gives one of the four princess Favor rings at random.", false],
+    [:entrances, "Shuffle area entrances", "The paths between areas lead to other areas, the way into Atlantica too. Locked doors and story paths stay.", false],
+    [:smithy, "Shuffle Rops' Smithy", "The Holy Forest's way down to Lops the smith leads somewhere else, so he can be anywhere.", false],
+    [:area_scaling, "Scale shuffled areas", "Areas get harder the farther they are from the Holy Forest, like in the normal game.", true],
+    [:princesses, "Shuffle princess rooms", "The four demonic princesses swap rooms. Each one keeps her own fight and covenant.", true],
+    [:companions, "Shuffle companions", "Where you would meet one companion you get another. She then waits at her usual Holy Forest spot.", true],
+    [:bosses, "Shuffle bosses", "Fairytale bosses trade arenas with each other, the rest likewise. Story flags stay put.", true],
+    [:special, "Shuffle final bosses", "Final bosses and mimics join the fairytale bosses, books drop where they normally do. Best left off.", false],
+    [:scaling, "Scale bosses", "Scales a shuffled boss, princess or companion fight to the fight it replaces.", true],
+    [:enemies, "Shuffle enemies", "Swaps enemy groups. White Rabbits and whatever takes their spots pay rabbit souls.", true],
+    [:enemy_scaling, "Scale enemies", "Scales shuffled enemies to the group they replace. Off keeps their own strength and souls.", true],
+    [:prologue, "Shuffle the prologue", "Includes the prologue pigs and dragon in the shuffles above.", true]
   ]
-  # an option only does something while one of these is on, the options screen grays it out otherwise
+  DEFAULTS = Hash[OPTIONS.map { |o| [o[0], o[3]] }]
   # the help box under the options, in lines and characters per line
   HELP_LINES = 3
   HELP_WIDTH = 54
+  # an option only does something while one of these is on, the options screen grays it out otherwise
   OPTION_PARENTS = {
     :books => [:loot], :covenants => [:loot], :quest_items => [:loot, :drops], :dlc_safe => [:loot, :drops],
     :smithy => [:entrances], :area_scaling => [:entrances], :special => [:bosses], :scaling => [:bosses, :princesses, :companions],
     :enemy_scaling => [:enemies], :prologue => [:bosses, :enemies]
   }
-  DEFAULTS = { :enabled => true, :loot => true, :drops => true, :gifts => true, :shops => false, :books => false, :covenants => false, :quest_items => true, :dlc_safe => true, :princesses => true, :entrances => false, :smithy => false, :area_scaling => true, :princess_rings => false, :bosses => true,
-               :scaling => true, :enemies => true, :enemy_scaling => true, :prologue => true, :companions => true, :special => false }
 
   def self.settings
     @settings ||= load_settings
@@ -213,8 +212,7 @@ module Rando
       lines << "" if lines.last.size + word.size + 1 > width
       lines[-1] = (lines.last + " " + word).strip
     end
-    lines.join("
-")
+    lines.join("\n")
   end
 
   def self.seed_text(seed)
@@ -264,9 +262,13 @@ module Rando
     swap[6] = nil
     book = carried_book(swap[0], out[:opts])
     out[:knights_carry] = book ? true : false
-    return unless book
+    pay_flame(out, GARDEN_FLAME_KEY, book) if book
+  end
+
+  # the flame at key hands out book in place of its own
+  def self.pay_flame(out, key, book)
     RandoData::LOCATIONS.each do |l|
-      next unless garden_flame?(l)
+      next unless l[0][0].start_with?(key)
       l[0].each { |k| out[:place][k] = [0, book, 1] }
       out[:spoiler] << [l[6], [0, book, 1]]
     end
@@ -277,12 +279,7 @@ module Rando
     swap = out[:swaps][HANSEL_TROOP]
     # a boss that brings its book pays that book here, otherwise the house keeps paying its own
     book = swap && (swap[6] ? carried_book(swap[0], out[:opts]) : RandoData::FAIRY_BOOKS[HANSEL_TROOP])
-    return unless book
-    RandoData::LOCATIONS.each do |l|
-      next unless witch_flame?(l)
-      l[0].each { |k| out[:place][k] = [0, book, 1] }
-      out[:spoiler] << [l[6], [0, book, 1]]
-    end
+    pay_flame(out, WITCH_FLAME_KEY, book) if book
   end
 
   # Beauty pays her book in dialogue and the wolf's book is a flame past his arena, rather than drops
@@ -308,6 +305,14 @@ module Rando
   def self.beauty_away?
     r = data
     r && r[:beauty_carries] && r[:swaps][BEAUTY_TROOP] ? true : false
+  end
+
+  # the book a boss that pays it outside its fight at home drops wherever it fights now
+  def self.brought_book(troop)
+    return BEAUTY_BOOK if troop == BEAUTY_TROOP && beauty_away?
+    return PIGS_BOOK if troop == HYENA_TROOP && wolf_away?
+    return KNIGHTS_BOOK if troop == KNIGHTS_TROOP && data && data[:knights_carry]
+    nil
   end
 
   def self.roll_rooms(opts)
@@ -336,12 +341,13 @@ module Rando
       list = page.list
       list.each_with_index do |c, i|
         next unless c.code == 102 && c.parameters[0].size == GIFTS.size
-        branch = -1
+        branches = []
         given = []
         (i + 1...list.size).each do |j|
           d = list[j]
           break if d.indent < c.indent || (d.indent == c.indent && d.code == 404)
-          branch += 1 if d.code == 402 && d.indent == c.indent
+          branches << d if d.code == 402 && d.indent == c.indent
+          branch = branches.size - 1
           given << [branch, j] if [126, 127, 128].include?(d.code) && GIFTS[branch] == [d.code - 126, d.parameters[0]]
         end
         next unless given.size == GIFTS.size
@@ -354,11 +360,7 @@ module Rando
           params << false if gift[0] > 0
           list[j] = RPG::EventCommand.new(126 + gift[0], old.indent, params)
         end
-        (i + 1...list.size).each do |j|
-          d = list[j]
-          break if d.indent < c.indent || (d.indent == c.indent && d.code == 404)
-          d.parameters = [d.parameters[0], names[d.parameters[0]]] if d.code == 402 && d.indent == c.indent
-        end
+        branches.each { |d| d.parameters = [d.parameters[0], names[d.parameters[0]]] }
       end
     end
   end
@@ -508,20 +510,25 @@ module Rando
   # White Rabbits pay their own souls and drops wherever they go, and whatever takes a rabbit's spot pays that
   # spot's rabbit souls and drops too, scaled or not
   def self.keep_rabbit_payout(swaps)
-    gold = {}
-    RandoData::ENEMIES.each { |row| gold[row[0]] = row[5] }
     swaps.each do |slot, swap|
+      spot = enemy_row(slot)
+      fought = enemy_row(swap[0])
       if RABBIT_TROOPS.include?(swap[0])
         swap[5] = 1.0
         swap[6] = true
-      elsif RABBIT_TROOPS.include?(slot) && gold[slot] && gold[swap[0]].to_i > 0
-        swap[5] = gold[slot].to_f / gold[swap[0]]
+      elsif RABBIT_TROOPS.include?(slot) && spot && fought && fought[5] > 0
+        swap[5] = spot[5].to_f / fought[5]
         swap[6] = nil
       end
     end
   end
 
-  # regions reachable with or without the Invitation
+  # the row of a regular enemy group, nil for a boss, princess or companion fight
+  def self.enemy_row(troop)
+    @enemy_rows ||= Hash[RandoData::ENEMIES.map { |row| [row[0], row] }]
+    @enemy_rows[troop]
+  end
+
   # the area links the entrance shuffle moves, as [region, region]
   def self.shuffled_links
     @shuffled_links ||= (0...RandoData::DOORS.size / 2).map { |k| [RandoData::DOORS[2 * k][0], RandoData::DOORS[2 * k + 1][0]] }
@@ -587,7 +594,7 @@ module Rando
   POWER_STATS = 5
 
   # the normal game's difficulty at each distance, the strongest typical enemies met so far, so it never drops
-  def self.difficulty_curve(table = RandoData::REGION_POWER)
+  def self.difficulty_curve(table)
     before = region_depths(nil)
     by_depth = {}
     table.each do |region, power|
@@ -646,12 +653,6 @@ module Rando
     factor.reject { |_, f| f.all? { |x| (x - 1).abs <= 0.02 } }
   end
 
-  # a regular enemy group rather than a boss, princess or companion fight
-  def self.regular_troop?(troop)
-    @regular_troops ||= RandoData::ENEMIES.map { |row| [row[0], true] }.to_h
-    @regular_troops[troop] || false
-  end
-
   # the scale of this fight, its swap scale times the scale of the area it is fought in, a boss goes by the
   # boss curve, saves rolled before it scale bosses like regular enemies
   def self.fight_scale
@@ -677,6 +678,9 @@ module Rando
     end
     nil
   end
+
+  # the Holy Forest's way down only moves with its own option
+  SMITHY_AREA = "Rops' Smithy"
 
   # shuffled links that keep their normal pairing, the Holy Forest's way down to Rops' Smithy unless its option is on
   def self.fixed_links(opts)
@@ -756,7 +760,6 @@ module Rando
 
   # the beach turns into the shore once the Invitation is used, the game's own way back does the same
   BEACH_MAP = 71
-  SMITHY_AREA = "Rops' Smithy"
   SHORE_MAP = 74
   INVITATION_USED_SWITCH = 55
 
@@ -1276,10 +1279,13 @@ module Rando
     end
   end
 
+  def self.deep_copy(value)
+    Marshal.load(Marshal.dump(value))
+  end
 
   def self.source_event(princess)
     home = RandoData::PRINCESSES[princess]
-    Marshal.load(Marshal.dump(load_data(sprintf("Data/Map%03d.rvdata2", home[:map])).events[home[:ev]]))
+    deep_copy(load_data(sprintf("Data/Map%03d.rvdata2", home[:map])).events[home[:ev]])
   end
 
   def self.moved_princess(who, room, old)
@@ -1316,10 +1322,10 @@ module Rando
   def self.add_snow_scene(ev)
     home = RandoData::PRINCESSES[SNOW_WHITE]
     src = load_data(sprintf("Data/Map%03d.rvdata2", home[:map])).events[SNOW_SCENE_EVENTS[0]].pages[0]
-    copy = Marshal.load(Marshal.dump(src))
+    copy = deep_copy(src)
     copy.list = copy.list.reject { |c| c.code == 201 }
     base = ev.pages[3]
-    page = Marshal.load(Marshal.dump(base))
+    page = deep_copy(base)
     page.condition = copy.condition
     page.list = copy.list
     page.trigger = 0
@@ -1435,7 +1441,7 @@ module Rando
     if r[:doors]
       lines << "" << "[Area entrances]"
       names = RandoData::REGIONS.map { |x| x[0] }
-      (0...RandoData::DOORS.size).each do |e|
+      (0...RandoData::DOORS.size).step(2) do |e|
         p = r[:doors][e]
         lines << names[RandoData::DOORS[e][0]] + " way to " + names[RandoData::DOORS[e ^ 1][0]] + " -> " +
                  names[RandoData::DOORS[p][0]] + " at its way to " + names[RandoData::DOORS[p ^ 1][0]]
@@ -1584,7 +1590,7 @@ class Game_Interpreter
     $game_temp.rando_scale = nil
     $game_temp.rando_slot = nil
     troop = @params[0] == 0 ? @params[1] : $game_variables[@params[1]]
-    $game_temp.rando_boss = !Rando.regular_troop?(troop % Rando::SLOT_FIGHT_BASE)
+    $game_temp.rando_boss = !Rando.enemy_row(troop % Rando::SLOT_FIGHT_BASE)
     r = Rando.data
     swap = r && @params[0] == 0 ? r[:swaps][@params[1]] : nil
     return rando_command_301 unless swap
@@ -1672,15 +1678,8 @@ class Game_Troop
   def make_drop_items
     slot = $game_temp && $game_temp.rando_slot
     scale = $game_temp && $game_temp.rando_scale
-    if !slot && scale && scale[6] && scale[0] == Rando::BEAUTY_TROOP && Rando.beauty_away?
-      return rando_make_drop_items + [$data_items[Rando::BEAUTY_BOOK]]
-    end
-    if !slot && scale && scale[6] && scale[0] == Rando::HYENA_TROOP && Rando.wolf_away?
-      return rando_make_drop_items + [$data_items[Rando::PIGS_BOOK]]
-    end
-    if !slot && scale && scale[6] && scale[0] == Rando::KNIGHTS_TROOP && Rando.data && Rando.data[:knights_carry]
-      return rando_make_drop_items + [$data_items[Rando::KNIGHTS_BOOK]]
-    end
+    book = !slot && scale && scale[6] && Rando.brought_book(scale[0])
+    return rando_make_drop_items + [$data_items[book]] if book
     return rando_make_drop_items unless slot
     Rando.slot_drops(slot, members[0] ? members[0].drop_item_rate : 1)
   end
@@ -1704,6 +1703,7 @@ module BattleManager
       rando_battle_end(result)
       $game_temp.rando_scale = nil
       $game_temp.rando_slot = nil
+      $game_temp.rando_boss = nil
       Rando.undress_battle
     end
   end
