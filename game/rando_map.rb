@@ -12,30 +12,14 @@ module RandoMap
     "Graveyard Town Elixir" => "Graveyard Town|Elixir", "Jacob's Disused Mine" => "Jacob's Disused|Mine",
     "Atlantica Shore" => "Beach after|the Invitation", "Red Hood's House" => "Red Hood's|House"
   }
-  NORTH = [226, 30, 30]
-  WEST = [160, 20, 60]
-  EAST = [20, 30, 235]
-  SOUTH = [12, 120, 22]
   HOME = [40, 40, 40]
   GREY = [110, 110, 110]
   BLACK = [0, 0, 0]
   WHITE = [255, 255, 255]
-  COLOR = { "Holy Forest" => HOME, "Red Hood's House" => WEST, "Watched River" => WEST }
-  ["Lost Empire", "Fort Ivern", "Old Rotten Burg", "Rotten Burg", "Sewers", "Forest of Sabbath", "Forest of the Abandoned",
-   "Dust Sea"].each { |n| COLOR[n] = NORTH }
-  ["Gothel's Tower", "Jacob's Disused Mine", "Behemoth Ranch", "Helsa Desert", "Garden of Snow", "Rabbit Hole", "Wonderland",
-   "Alice's Library"].each { |n| COLOR[n] = EAST }
-  ["Rops' Smithy", "Secret Garden", "Wilhelm Bridge", "Graveyard Town Elixir", "Skeleton Maze", "Atlantica", "Hotel Poseidon", "Tainted Bog",
-   "Kun-Yan", "Abandoned Beach", "Atlantica Shore"].each { |n| COLOR[n] = SOUTH }
-  # small rooms drawn as part of the area around them
-  MERGED = {
-    "Valley Checkpoint" => "Jacob's Disused Mine", "Rotten Burg Locked Rooms" => "Rotten Burg",
-    "Elixir Locked House" => "Graveyard Town Elixir", "Atlantica Locked House" => "Atlantica",
-    "Hotel Poseidon Locked Room" => "Hotel Poseidon"
-  }
+  # names keep the color of the Holy Forest exit they normally hang off
+  SIDE_COLOR = { "N" => [226, 30, 30], "E" => [20, 30, 235], "S" => [12, 120, 22], "W" => [160, 20, 60] }
+  SIDE_ORDER = ["N", "E", "S", "W"]
   RULE = { "invitation" => "Invitation", "princesses" => "all 4 princesses", "ivern" => "after Fort Ivern", "drop" => "drop" }
-  # which way each Holy Forest exit points, by the area it normally leads to
-  HEADING = { "Forest of the Abandoned" => :n, "Behemoth Ranch" => :e, "Rops' Smithy" => :s }
 
   def self.write(r)
     unless r && r[:doors]
@@ -79,33 +63,25 @@ module RandoMap
     (LABEL[n] || n).split("|")
   end
 
-  # links between drawn areas, a link inside one merged area disappears
-  def self.edges(graph)
-    out = []
-    graph[:links].each do |a, b, rule|
-      a = MERGED[a] || a
-      b = MERGED[b] || b
-      next if a == b || out.any? { |x| [x[0], x[1]] == [a, b] || [x[0], x[1]] == [b, a] }
-      out << [a, b, rule]
-    end
-    out
-  end
-
   def self.render(graph, seed)
     @rng = Random.new(seed.to_i)
-    links = edges(graph)
+    @sides = graph[:sides]
+    links = graph[:links]
     adj = Hash.new { |h, k| h[k] = [] }
     links.each do |a, b, rule|
       adj[a] << b
       adj[b] << a unless rule == "drop"
     end
-    heading = { "Watched River" => :w }
-    graph[:exits].each { |normal, now| heading[now] = HEADING[normal] }
+    heading = graph[:exits]
     parent, children = tree(adj, heading)
     sizes = {}
     parent.keys.each { |n| sizes[n] = measure(n) }
     pos = layout(children, heading, sizes)
     draw(pos, sizes, parent, links, seed)
+  end
+
+  def self.color(n)
+    n == "Holy Forest" ? HOME : SIDE_COLOR[@sides[n]] || BLACK
   end
 
   # first way in from the Holy Forest, each area keeps the branch it was reached from
@@ -117,7 +93,7 @@ module RandoMap
       cur = queue.shift
       kids = adj[cur]
       if cur == "Holy Forest"
-        kids = kids.select { |n| heading[n] }.sort_by { |n| [:n, :e, :s, :w].index(heading[n]) }
+        kids = kids.select { |n| heading[n] }.sort_by { |n| SIDE_ORDER.index(heading[n]) }
       end
       kids.each do |n|
         next if parent.key?(n)
@@ -164,7 +140,7 @@ module RandoMap
     home = sizes["Holy Forest"]
     children["Holy Forest"].each do |root|
       side = heading[root]
-      wide = side == :e || side == :w
+      wide = side == "E" || side == "W"
       rows = layers(root, 0, children, {})
       along = {}
       edge = wide ? home[0] / 2 + 90 : home[1] / 2 + 70
@@ -174,8 +150,8 @@ module RandoMap
         edge += biggest + (wide ? 90 : 56)
       end
       spread = wide ? 96 : 270
-      dx = { :n => 0, :s => 0, :e => 1, :w => -1 }[side]
-      dy = { :n => -1, :s => 1, :e => 0, :w => 0 }[side]
+      dx = { "N" => 0, "S" => 0, "E" => 1, "W" => -1 }[side]
+      dy = { "N" => -1, "S" => 1, "E" => 0, "W" => 0 }[side]
       place = lambda do |n, depth, start|
         across = (start + leaves(n, children) / 2.0 - 0.5) * spread
         pos[n] = [dx * along[depth] + (dx == 0 ? across : 0), dy * along[depth] + (dy == 0 ? across : 0)]
@@ -224,7 +200,7 @@ module RandoMap
       lines = label(n)
       lines.each_with_index do |line, i|
         y = p[1] - (lines.size - 1) * (SIZE + 4) / 2.0 + i * (SIZE + 4)
-        text(line, p[0], y, SIZE, COLOR[n] || BLACK)
+        text(line, p[0], y, SIZE, color(n))
       end
     end
     notes.each do |words, x, y|

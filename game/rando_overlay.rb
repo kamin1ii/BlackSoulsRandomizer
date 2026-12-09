@@ -6,7 +6,6 @@ module RandoOverlay
   SCAN_FRAMES = 20
   WRITE_FRAMES = 60
   COVENANT_SWITCHES = [434, 431, 432, 433]
-  SLAIN_SWITCHES = [179, 178, 176, 177]
   # she counts as beaten when she dies, a covenant with her is not needed
   CINDERELLA_SWITCH = 180
   BAPHOMET_RING = 113
@@ -18,7 +17,6 @@ module RandoOverlay
                       531 => "Leaf", 532 => "Dorothy", 533 => "Elma", 534 => "Goose", 535 => "Jeanne",
                       536 => "Catherine", 537 => "Red Hood", 538 => "Miranda", 539 => "Elisabeth", 540 => "Victoria" }
   BOOK_IDS = (273..304).to_a
-  LIBRARY_VARIABLE = 46
   SIN_VARIABLE = 38
   DEATHS_VARIABLE = 39
   LAP_VARIABLE = 47
@@ -134,7 +132,7 @@ module RandoOverlay
 
   # what is on screen
 
-  def self.reveal_room(r, log, room)
+  def self.reveal_room(log, room)
     return if log[:rooms][room]
     log[:rooms][room] = true
     changed
@@ -144,12 +142,12 @@ module RandoOverlay
     ip = $game_map.interpreter
     if ip.running?
       RandoData::PRINCESSES.each_with_index do |p, room|
-        reveal_room(r, log, room) if $game_map.map_id == p[:map] && ip.event_id == p[:ev]
+        reveal_room(log, room) if $game_map.map_id == p[:map] && ip.event_id == p[:ev]
       end
     end
     r[:rooms].each_with_index do |who, room|
       made = $game_switches[COVENANT_SWITCHES[who]]
-      reveal_room(r, log, room) if made || $game_switches[SLAIN_SWITCHES[who]]
+      reveal_room(log, room) if made || $game_switches[Rando::PRINCESS_DEAD_SWITCHES[who]]
       next if !made || log[:covenants][who]
       log[:covenants][who] = now - log[:start]
       changed
@@ -192,7 +190,7 @@ module RandoOverlay
 
   def self.books_held(log)
     held = BOOK_IDS.count { |id| $game_party.item_number($data_items[id]) > 0 }
-    [[held + $game_variables[LIBRARY_VARIABLE], (log[:books] || {}).size].max, BOOK_IDS.size].min
+    [[held + $game_variables[Rando::BOOK_VARIABLE], (log[:books] || {}).size].max, BOOK_IDS.size].min
   end
 
   def self.books_list(log)
@@ -200,7 +198,7 @@ module RandoOverlay
     BOOK_IDS.map { |id| { "name" => $data_items[id].name, "have" => seen[id] ? true : false } }
   end
 
-  def self.phase(log)
+  def self.phase
     scene = SceneManager.scene
     # the Archipelago world carries this overlay without the options screen
     return "title" if scene.is_a?(Scene_Title) || (defined?(Scene_RandoSetup) && scene.is_a?(Scene_RandoSetup))
@@ -215,7 +213,7 @@ module RandoOverlay
       if known
         row["who"] = RandoData::PRINCESSES[who][:name]
         row["covenant"] = log[:covenants][who]
-        row["slain"] = $game_switches[SLAIN_SWITCHES[who]] ? true : false
+        row["slain"] = $game_switches[Rando::PRINCESS_DEAD_SWITCHES[who]] ? true : false
       end
       row
     end
@@ -240,7 +238,7 @@ module RandoOverlay
 
   def self.state(r, log)
     lead = $game_party.members[0]
-    { "phase" => phase(log), "beat" => Time.now.to_f, "version" => Rando::VERSION, "seed" => Rando.seed_text(r[:seed]),
+    { "phase" => phase, "beat" => Time.now.to_f, "version" => Rando::VERSION, "seed" => Rando.seed_text(r[:seed]),
       "seed_line" => seed_line(r), "title" => title,
       "igt" => now - log[:start], "lap" => $game_variables[LAP_VARIABLE],
       "area" => log[:area], "level" => lead ? lead.level : 1, "souls" => $game_party.gold,
@@ -254,14 +252,13 @@ module RandoOverlay
   # the areas you have been to and the links you walked, never an area or link you have not seen yet
   def self.map_state(r)
     return nil unless r[:doors]
-    names = RandoData::REGIONS.map { |x| x[0] }
     graph = Rando.map_graph(r)
-    walked = (r[:walked] || []).map { |a, b| [names[a], names[b]] }
-    links = graph[:links].select { |a, b, _| walked.include?([a, b]) || walked.include?([b, a]) }
-    exits = graph[:exits].select { |_, now| walked.include?(["Holy Forest", now]) || walked.include?([now, "Holy Forest"]) }
+    walked = (r[:walked] || []).map { |a, b| [Rando.map_name(a), Rando.map_name(b)].sort }
+    links = graph[:links].select { |a, b, _| walked.include?([a, b].sort) }
+    exits = graph[:exits].select { |now, _| walked.include?(["Holy Forest", now].sort) }
     here = $game_map && RandoData::MAP_REGIONS[$game_map.map_id]
-    { "areas" => (r[:seen_areas] || [0]).map { |i| names[i] }, "links" => links, "exits" => exits,
-      "here" => here ? names[here] : nil }
+    { "areas" => (r[:seen_areas] || [0]).map { |i| Rando.map_name(i) }.uniq, "links" => links, "exits" => exits,
+      "sides" => graph[:sides], "here" => here ? Rando.map_name(here) : nil }
   end
 
   def self.idle_state

@@ -783,30 +783,46 @@ module Rando
     walked << [last, region] unless walked.include?([last, region]) || walked.include?([region, last])
   end
 
-  # the world's links by area name, every fixed link and every shuffled pair, and where each Holy Forest exit
-  # leads, exits are [the area it normally leads to, the area it leads to now]
+  # small rooms the maps draw as part of the area around them
+  MAP_MERGED = {
+    "Valley Checkpoint" => "Jacob's Disused Mine", "Rotten Burg Locked Rooms" => "Rotten Burg",
+    "Elixir Locked House" => "Graveyard Town Elixir", "Atlantica Locked House" => "Atlantica",
+    "Hotel Poseidon Locked Room" => "Hotel Poseidon"
+  }
+  # the way each Holy Forest exit points on the game's own map, by the area it normally leads to
+  MAP_SIDES = { "Forest of the Abandoned" => "N", "Behemoth Ranch" => "E", "Rops' Smithy" => "S", "Watched River" => "W" }
+
+  # the name a region has on the maps
+  def self.map_name(region)
+    name = RandoData::REGIONS[region][0]
+    MAP_MERGED[name] || name
+  end
+
+  # the Holy Forest exit a region normally hangs off, nil for the Holy Forest itself
+  def self.home_side(region)
+    region = RandoData::REGIONS[region][1] while region > 0 && RandoData::REGIONS[region][1] > 0
+    region > 0 ? MAP_SIDES[RandoData::REGIONS[region][0]] : nil
+  end
+
+  # the world's links between areas by map name, each once and with the rule of its way in, the way each Holy
+  # Forest exit points by the side of the area it normally leads to, and the side every area normally hangs off
   def self.map_graph(r)
-    names = RandoData::REGIONS.map { |x| x[0] }
-    moved = r[:doors] ? shuffled_links : []
     links = []
+    region_edges(r[:doors]).each do |a, b, rule|
+      pair = [map_name(a), map_name(b)]
+      next if pair[0] == pair[1] || links.any? { |l| l[0, 2].sort == pair.sort }
+      links << pair + [rule]
+    end
+    exits = {}
     RandoData::REGIONS.each_with_index do |x, i|
-      next if x[1] < 0 || moved.include?([x[1], i])
-      links << [names[x[1]], names[i], x[2]]
+      exits[map_name(i)] = home_side(i) if x[1] == 0 && !shuffled_links.include?([0, i])
     end
-    exits = []
-    if r[:doors]
-      done = {}
-      r[:doors].keys.sort.each do |a|
-        b = r[:doors][a]
-        next if done[b]
-        done[a] = true
-        links << [names[RandoData::DOORS[a][0]], names[RandoData::DOORS[b][0]], nil]
-      end
-      RandoData::DOORS.each_with_index do |d, e|
-        exits << [names[RandoData::DOORS[e ^ 1][0]], names[RandoData::DOORS[r[:doors][e]][0]]] if d[0] == 0
-      end
+    RandoData::DOORS.each_with_index do |d, e|
+      exits[map_name(RandoData::DOORS[r[:doors][e]][0])] = home_side(RandoData::DOORS[e ^ 1][0]) if d[0] == 0
     end
-    { :links => links, :exits => exits }
+    sides = {}
+    (1...RandoData::REGIONS.size).each { |i| sides[map_name(i)] ||= home_side(i) }
+    { :links => links, :exits => exits, :sides => sides }
   end
 
   # a shuffled door walks you to where the end it is paired with lands you

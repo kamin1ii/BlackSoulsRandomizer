@@ -124,17 +124,9 @@
     "Atlantica Shore": "Shore", "Hotel Poseidon": "Hotel", "Wilhelm Bridge": "Wilhelm", "Tainted Bog": "Bog", "Kun-Yan": "Ending D",
     "Rops' Smithy": "Smithy"
   };
-  var AREA_COLOR = { "Holy Forest": "#ffffff", "Watched River": "#ff8fc4", "Red Hood's House": "#ff8fc4" };
-  ["Lost Empire", "Fort Ivern", "Old Rotten Burg", "Rotten Burg", "Sewers", "Forest of Sabbath", "Forest of the Abandoned", "Dust Sea"]
-    .forEach(function (n) { AREA_COLOR[n] = "#ff6b6b"; });
-  ["Gothel's Tower", "Jacob's Disused Mine", "Behemoth Ranch", "Helsa Desert", "Garden of Snow", "Rabbit Hole", "Wonderland", "Alice's Library"]
-    .forEach(function (n) { AREA_COLOR[n] = "#82a8ff"; });
-  ["Rops' Smithy", "Secret Garden", "Wilhelm Bridge", "Graveyard Town Elixir", "Skeleton Maze", "Atlantica", "Hotel Poseidon", "Tainted Bog", "Kun-Yan",
-   "Abandoned Beach", "Atlantica Shore"].forEach(function (n) { AREA_COLOR[n] = "#6fdc7f"; });
-  var MERGED = { "Valley Checkpoint": "Jacob's Disused Mine", "Rotten Burg Locked Rooms": "Rotten Burg", "Elixir Locked House": "Graveyard Town Elixir",
-                 "Atlantica Locked House": "Atlantica", "Hotel Poseidon Locked Room": "Hotel Poseidon" };
+  // names keep the color of the Holy Forest exit they normally hang off
+  var SIDE_COLOR = { N: "#ff6b6b", E: "#82a8ff", S: "#6fdc7f", W: "#ff8fc4" };
   var GATE = { invitation: "Invitation", princesses: "4 princesses", ivern: "Fort Ivern", drop: "drop" };
-  var SIDE = { "Forest of the Abandoned": "N", "Behemoth Ranch": "E", "Rops' Smithy": "S" };
 
   function drawAreaMap(svg, map) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
@@ -144,21 +136,15 @@
       (parent || svg).appendChild(node);
       return node;
     }
-    function shown(n) { return MERGED[n] || n; }
-    var edges = [];
-    map.links.forEach(function (l) {
-      var a = shown(l[0]), b = shown(l[1]);
-      if (a === b || edges.some(function (e) { return (e.a === a && e.b === b) || (e.a === b && e.b === a); })) return;
-      edges.push({ a: a, b: b, gate: l[2] });
-    });
+    // the game sends each link once, small rooms already merged into the area around them
+    var edges = map.links.map(function (l) { return { a: l[0], b: l[1], gate: l[2] }; });
     var adj = {};
     edges.forEach(function (e) {
       (adj[e.a] = adj[e.a] || []).push(e.b);
       adj[e.b] = adj[e.b] || [];
       if (e.gate !== "drop") adj[e.b].push(e.a);
     });
-    var side = { "Watched River": "W" };
-    map.exits.forEach(function (x) { side[x[1]] = SIDE[x[0]]; });
+    var side = map.exits;
     var parent = { "Holy Forest": null };
     var kids = { "Holy Forest": [] };
     var queue = ["Holy Forest"];
@@ -239,16 +225,17 @@
     });
     Object.keys(pos).forEach(function (n) {
       var p = pos[n];
-      var here = shown(map.here || "") === n;
+      var here = map.here === n;
       if (here) el("rect", { x: p[0] - size[n][0] / 2, y: p[1] - 10, width: size[n][0], height: 20, fill: "none", stroke: "#ffffff", "stroke-width": 1.5 }, names);
-      var t = el("text", { x: p[0], y: p[1] + 4.5, "font-size": 13, "font-weight": here ? 700 : 400, fill: AREA_COLOR[n] || "#ffffff",
+      var colour = n === "Holy Forest" ? "#ffffff" : SIDE_COLOR[map.sides[n]] || "#ffffff";
+      var t = el("text", { x: p[0], y: p[1] + 4.5, "font-size": 13, "font-weight": here ? 700 : 400, fill: colour,
                            "text-anchor": "middle", stroke: "rgba(0,0,0,0.55)", "stroke-width": 3, "paint-order": "stroke" }, names);
       t.textContent = SHORT[n] || n;
     });
     // the names stay at full size, a map bigger than the box shows the part around where you are now
     var box = svg.getBBox();
     var w = svg.clientWidth || 360, h = svg.clientHeight || 290;
-    var focus = pos[shown(map.here || "")] || pos["Holy Forest"];
+    var focus = pos[map.here] || pos["Holy Forest"];
     function frame(start, length, span, centre) {
       if (length + 8 <= span) return start - (span - length) / 2;
       return Math.min(Math.max(centre - span / 2, start - 4), start + length + 4 - span);
