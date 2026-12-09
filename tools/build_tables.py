@@ -144,6 +144,20 @@ event_troops = set()
 encounter_troops = set()
 
 
+def event_pages(m):
+    """Every page of every event on a map, with its event."""
+    for ev in (m["events"] or {}).values():
+        for page in ev["pages"]:
+            yield ev, page
+
+
+def fight_troop(c):
+    """The troop a battle command starts, None for any other command or a troop picked by a variable."""
+    if c["code"] == 301 and c["parameters"][0] == 0:
+        return c["parameters"][1]
+    return None
+
+
 def scan_refs(cmds):
     for c in cmds:
         p = c["parameters"]
@@ -159,15 +173,14 @@ for mid, m in maps.items():
     if mid != DEBUG_MAP:
         for enc in m["encounter_list"] or []:
             encounter_troops.add(enc["troop_id"])
-    for ev in (m["events"] or {}).values():
-        for page in ev["pages"]:
-            if page["condition"]["item_valid"]:
-                refs.add((0, page["condition"]["item_id"]))
-            scan_refs(page["list"])
-            if mid != DEBUG_MAP:
-                for c in page["list"]:
-                    if c["code"] == 301 and c["parameters"][0] == 0:
-                        event_troops.add(c["parameters"][1])
+    for ev, page in event_pages(m):
+        if page["condition"]["item_valid"]:
+            refs.add((0, page["condition"]["item_id"]))
+        scan_refs(page["list"])
+        if mid != DEBUG_MAP:
+            for c in page["list"]:
+                if fight_troop(c):
+                    event_troops.add(fight_troop(c))
 for i, ce in enumerate(commons):
     if ce and i not in WIPE_COMMONS:
         scan_refs(ce["list"])
@@ -192,18 +205,24 @@ def troop_stats(tid):
             max(e["params"][6] for e in mem) or 1, sum(e["gold"] for e in mem), visible, len(mem), text(mem[0]["name"])]
 
 
+# switches every battle script sets for itself, they never reach outside the fight
+BATTLE_SWITCHES = (23, 24, 27)
+
+
 def side_effects(tid):
     for page in troops[tid]["pages"]:
         for c in page["list"]:
-            if c["code"] == 121 and not (c["parameters"][0] in (23, 24, 27) and c["parameters"][1] in (23, 24, 27)):
+            if c["code"] == 121 and not (c["parameters"][0] in BATTLE_SWITCHES and c["parameters"][1] in BATTLE_SWITCHES):
                 return True
             if c["code"] in (201, 353, 126, 127, 128, 355):
                 return True
     return False
 
 
+# the lone Hare Knight also walks Skeleton Maze as an encounter, it is one of the tortoise and hare fights
+HARE_TROOP = 73
 enemy_ids = sorted(t for t in (encounter_troops | EVENT_ENEMIES) - FIXED_TROOPS - PRINCESS_TROOPS
-                   - UNSHUFFLED - {73}
+                   - UNSHUFFLED - {HARE_TROOP}
                    if troop_stats(t) and not side_effects(t))
 boss_ids = sorted(t for t in event_troops - set(enemy_ids) - FIXED_TROOPS - PRINCESS_TROOPS - UNSHUFFLED if troop_stats(t))
 PROLOGUE_TROOPS = sorted({e["troop_id"] for e in maps[99]["encounter_list"]} | {3, 134})
@@ -241,11 +260,9 @@ def scan_book_grants(label, cmds):
 
 for mid, m in maps.items():
     if mid != DEBUG_MAP:
-        for eid, ev in (m["events"] or {}).items():
-            if (mid, eid) == DEV_CHEST:
-                continue
-            for page in ev["pages"]:
-                scan_book_grants(f"map {mid} event {eid}", page["list"])
+        for ev, page in event_pages(m):
+            if (mid, ev["id"]) != DEV_CHEST:
+                scan_book_grants(f"map {mid} event {ev['id']}", page["list"])
 for i, ce in enumerate(commons):
     if ce and i not in WIPE_COMMONS:
         scan_book_grants(f"common {i}", ce["list"])
@@ -253,17 +270,16 @@ for i, ce in enumerate(commons):
 
 book_grant_troops = set()
 for m in maps.values():
-    for ev in (m["events"] or {}).values():
-        for page in ev["pages"]:
-            cmds = page["list"]
-            for i, c in enumerate(cmds):
-                if c["code"] != 301 or c["parameters"][0] != 0:
-                    continue
-                for d in cmds[i + 1:]:
-                    if d["indent"] < c["indent"] or (d["indent"] == c["indent"] and d["code"] == 604):
-                        break
-                    if d["code"] == 126 and d["parameters"][1] == 0 and d["parameters"][0] in BOOK_IDS:
-                        book_grant_troops.add(c["parameters"][1])
+    for _ev, page in event_pages(m):
+        cmds = page["list"]
+        for i, c in enumerate(cmds):
+            if not fight_troop(c):
+                continue
+            for d in cmds[i + 1:]:
+                if d["indent"] < c["indent"] or (d["indent"] == c["indent"] and d["code"] == 604):
+                    break
+                if d["code"] == 126 and d["parameters"][1] == 0 and d["parameters"][0] in BOOK_IDS:
+                    book_grant_troops.add(fight_troop(c))
 # a book with a second source can be skipped in the normal game, so its fight may never happen
 # and any book moved onto that fight could be lost, those fights keep paying out their own book
 shared_books = {b: s for b, s in book_sources.items() if len(s) > 1}
@@ -284,13 +300,12 @@ fought_lists = [ce["list"] for ce in commons if ce]
 for m in maps.values():
     for enc in m["encounter_list"] or []:
         fought_enemies.update(troop_enemy_ids(enc["troop_id"]))
-    for ev in (m["events"] or {}).values():
-        for page in ev["pages"]:
-            fought_lists.append(page["list"])
+    fought_lists += [page["list"] for _ev, page in event_pages(m)]
 for cmds in fought_lists:
     for c in cmds:
-        if c["code"] == 301 and c["parameters"][0] == 0 and 0 < c["parameters"][1] < len(troops) and troops[c["parameters"][1]]:
-            fought_enemies.update(troop_enemy_ids(c["parameters"][1]))
+        tid = fight_troop(c)
+        if tid and tid < len(troops) and troops[tid]:
+            fought_enemies.update(troop_enemy_ids(tid))
 
 drops = []
 for e in enemies:
@@ -397,11 +412,8 @@ for mid, m in maps.items():
     if region is None:
         continue
     fought = [enc["troop_id"] for enc in m["encounter_list"] or []]
-    for ev in (m["events"] or {}).values():
-        for page in ev["pages"]:
-            for c in page["list"]:
-                if c["code"] == 301 and c["parameters"][0] == 0:
-                    fought.append(c["parameters"][1])
+    for _ev, page in event_pages(m):
+        fought += [fight_troop(c) for c in page["list"] if fight_troop(c)]
     for tid in fought:
         if 0 < tid < len(troops) and troops[tid]:
             for eid in troop_enemy_ids(tid):
@@ -453,8 +465,8 @@ def link_doors(src, dst):
     return doors, landing
 
 
-# how hard each region's regular enemies are, the median of its encounter groups [hp, attack, defense, agility]
-# the shuffled area scaling compares these along the normal game's way out from the Holy Forest
+# how hard each region's regular enemies are, the median of its encounter groups [hp, attack, defense, agility, souls]
+# the area scaling lines these up from easiest to hardest
 def median(values):
     values = sorted(values)
     return values[len(values) // 2]
@@ -481,12 +493,12 @@ for mid, m in maps.items():
     region = map_region.get(mid)
     if mid == DEBUG_MAP or region is None:
         continue
-    for ev in (m["events"] or {}).values():
-        for page in ev["pages"]:
-            for c in page["list"]:
-                # the Bandersnatch is a souls farm worth a million souls, it would set the end of the curve
-                if c["code"] == 301 and c["parameters"][0] == 0 and c["parameters"][1] in boss_ids and troop_stats(c["parameters"][1])[8] != "Bandersnatch":
-                    boss_groups.setdefault(region, {})[c["parameters"][1]] = troop_stats(c["parameters"][1])
+    for _ev, page in event_pages(m):
+        for c in page["list"]:
+            tid = fight_troop(c)
+            # the Bandersnatch is a souls farm worth a million souls, it would set the end of the curve
+            if tid in boss_ids and troop_stats(tid)[8] != "Bandersnatch":
+                boss_groups.setdefault(region, {})[tid] = troop_stats(tid)
 boss_power = {}
 for region, found in boss_groups.items():
     weakest = min(found.values(), key=lambda g: g[1])
@@ -518,15 +530,14 @@ def walk_moves():
     """Map to map moves with no switch, item or variable condition, the way you can always walk."""
     moves = {}
     for mid, m in maps.items():
-        for ev in (m["events"] or {}).values():
-            for page in ev["pages"]:
-                c0 = page["condition"]
-                if c0["switch1_valid"] or c0["switch2_valid"] or c0["item_valid"] or c0["variable_valid"]:
-                    continue
-                for c in page["list"]:
-                    q = c["parameters"]
-                    if c["code"] == 201 and q[0] == 0 and q[1] != mid:
-                        moves.setdefault(mid, set()).add(q[1])
+        for _ev, page in event_pages(m):
+            c0 = page["condition"]
+            if c0["switch1_valid"] or c0["switch2_valid"] or c0["item_valid"] or c0["variable_valid"]:
+                continue
+            for c in page["list"]:
+                q = c["parameters"]
+                if c["code"] == 201 and q[0] == 0 and q[1] != mid:
+                    moves.setdefault(mid, set()).add(q[1])
     return moves
 
 
@@ -592,7 +603,7 @@ class Walk:
                 self.walls.add(spot)
                 continue
             cmds = page["list"]
-            if any(c["code"] == 301 and c["parameters"][0] == 0 and c["parameters"][1] in GATE_TROOPS for c in cmds):
+            if any(fight_troop(c) in GATE_TROOPS for c in cmds):
                 self.walls.add(spot)
                 continue
             move = next((c["parameters"] for c in cmds if c["code"] == 201 and c["parameters"][0] == 0), None)
@@ -721,13 +732,12 @@ def rb(v):
 # the music and background an event sets up right before a fight belong to the boss, not the room
 def battle_looks():
     music, backs = {}, {}
-    lists = [m["events"][e]["pages"][p]["list"] for m in maps.values() for e in (m["events"] or {})
-             for p in range(len(m["events"][e]["pages"]))]
+    lists = [page["list"] for m in maps.values() for _ev, page in event_pages(m)]
     for cmds in lists:
         for i, c in enumerate(cmds):
-            if c["code"] != 301 or c["parameters"][0] != 0:
+            tid = fight_troop(c)
+            if not tid:
                 continue
-            tid = c["parameters"][1]
             bgm = back = None
             for x in reversed(cmds[:i]):
                 if bgm is None and x["code"] == 132:
@@ -747,11 +757,7 @@ battle_music, battle_backs = battle_looks()
 
 def shop_goods():
     """Everything a shop sells, in the order first seen, with the price a shop sets for it or 0 for its own price."""
-    lists = []
-    for m in maps.values():
-        for e in (m["events"] or {}).values():
-            for page in e["pages"]:
-                lists.append(page["list"])
+    lists = [page["list"] for m in maps.values() for _ev, page in event_pages(m)]
     for ce in commons:
         if ce:
             lists.append(ce["list"])
@@ -800,7 +806,7 @@ def phase_switches(tid):
         for c in page["list"]:
             p = c["parameters"]
             if c["code"] == 121 and p[2] == 0:
-                out += [sw for sw in range(p[0], p[1] + 1) if sw not in (23, 24, 27) and sw not in out]
+                out += [sw for sw in range(p[0], p[1] + 1) if sw not in BATTLE_SWITCHES and sw not in out]
     return out
 
 
